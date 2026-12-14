@@ -167,7 +167,11 @@ export async function verifyIntegration(userId: string, provider: string): Promi
     await recordVerification(userId, provider, result);
     return result;
   }
-  const result = await def.verify(cred);
+  const { refreshToken, ...result } = (await def.verify(cred)) as VerifyResult & { refreshToken?: string };
+  // OAuth providers may rotate their refresh token on every use: keep the new one.
+  if (refreshToken && refreshToken !== cred.secret && cred.source === "user") {
+    await rotateSecret(userId, provider, refreshToken);
+  }
   await recordVerification(userId, provider, result);
   return result;
 }
@@ -180,7 +184,15 @@ export async function requireCredential(userId: string, provider: string): Promi
   if (!def) throw new MissingIntegrationError(`Intégration inconnue : ${provider}`);
   const cred = await resolveCredential(userId, def);
   if (cred.unreadable || !hasCredentials(def, cred, Boolean(cred.ownerAccess))) {
-    throw new MissingIntegrationError(`Connecte d'abord ${def.name} dans Paramètres > Intégrations.`);
+    throw new MissingIntegrationError(`Connecte d'abord ${def.name} dans Paramètres > Connexions.`);
   }
   return cred;
+}
+
+/** Replaces a stored secret without touching status or config (e.g. a rotated OAuth refresh token). */
+export async function rotateSecret(userId: string, provider: string, secret: string) {
+  await db
+    .update(ic)
+    .set({ encryptedSecret: encryptSecret(secret), secretHint: secretHint(secret), updatedAt: new Date() })
+    .where(and(eq(ic.userId, userId), eq(ic.provider, provider)));
 }

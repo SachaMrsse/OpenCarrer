@@ -51,7 +51,7 @@ export function Sidebar({ userName }: { userName: string }) {
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-border bg-surface px-3 py-5">
       <Link href="/" className="mb-5 flex items-center gap-2 px-2">
         <span className="size-2.5 rounded-full bg-primary" />
-        <span className="text-sm font-semibold tracking-tight">Career OS</span>
+        <span className="text-sm font-semibold tracking-tight">Ross</span>
       </Link>
 
       <form

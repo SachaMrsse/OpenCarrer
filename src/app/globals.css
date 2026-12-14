@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Career OS design tokens. Change a color here and it updates everywhere.
+ * Ross design tokens. Change a color here and it updates everywhere.
  * Light theme is the default; .dark overrides it.
  */
 :root {

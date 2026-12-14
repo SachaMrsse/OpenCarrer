@@ -1,12 +1,13 @@
 # Integrations
 
-All integrations are optional and independent. Configure them in **Paramètres > Intégrations**.
+All integrations are optional and independent. Configure them in **Paramètres > Connexions**: one row per need
+(AI, web search, professional emails, mailbox, agents), and you pick a provider in each row.
 Statuses: Connecté, Non configuré, Non testé, Erreur de connexion, Identifiants invalides.
 
 ## AI: which one is used?
 
-"IA utilisée par Career OS" picks the provider. **Automatique** tries, in order: Claude subscription (CLI, owner
-only, when enabled), Anthropic API key, OpenAI API key.
+"IA utilisée par Ross" picks the provider. **Automatique** tries, in order: Claude subscription (CLI, owner
+only, when enabled), Anthropic API key, OpenAI API key, Google Gemini API key.
 
 **Open-source default: API keys only.** The Claude CLI option is off (`CLAUDE_CLI_ENABLED=false`), hidden in the
 UI, and forced off in Docker.
@@ -18,21 +19,41 @@ The prompt goes through stdin; no shell is involved.
 
 1. Install Claude Code and log in once: `claude`, then `/login`.
 2. In `.env.local`: `CLAUDE_CLI_ENABLED=true` (optional `CLAUDE_CLI_PATH`).
-3. Restart Career OS. The card shows "Connecté" automatically (`claude --version`, no tokens used); only the
+3. Restart Ross. The card shows "Connecté" automatically (`claude --version`, no tokens used); only the
    instance owner (first account) can use it.
 
 The binary path is a server setting on purpose: it cannot be changed from the UI, so a logged-in user can never
 make the server run another program. Not available in Docker (no logged-in CLI in the container). Usage counts
 against your Claude plan limits.
 
-### Anthropic / OpenAI
+### Anthropic / OpenAI / Google Gemini
 
-API keys, billed per token by the provider. OpenAI-compatible local servers (Ollama, vLLM) can be added, see
+API keys, billed per token by the provider. Gemini goes through Google's OpenAI-compatible endpoint
+(`generativelanguage.googleapis.com/v1beta/openai`); the model defaults to `gemini-3.8-flash` and can be changed in
+the card. OpenAI-compatible local servers (Ollama, vLLM) can be added, see
 [adding an AI provider](adding-an-ai-provider.md).
 
-## Email (IMAP)
+## Outlook / Microsoft 365 (OAuth)
 
-Career OS creates **drafts** in your mailbox (IMAP `APPEND` to the Drafts folder) and will read the inbox to
+Microsoft refuses passwords for IMAP since September 2024, so Outlook, Hotmail and Microsoft 365 mailboxes connect
+with "Se connecter avec Microsoft". Ross asks for `Mail.ReadWrite` and `offline_access` to create drafts through
+Microsoft Graph. It never sends. The refresh token is encrypted like any other secret.
+
+Each self-hosted instance registers its own app (free):
+
+1. entra.microsoft.com > App registrations > New registration. Supported accounts: "Any Entra ID tenant and
+   personal Microsoft accounts".
+2. Redirect URI (Web): `<NEXT_PUBLIC_APP_URL>/api/oauth/microsoft/callback`, e.g.
+   `http://localhost:3000/api/oauth/microsoft/callback`.
+3. Certificates & secrets > New client secret. Put the IDs in `.env.local`: `MICROSOFT_CLIENT_ID`,
+   `MICROSOFT_CLIENT_SECRET`, then restart.
+
+Some schools block third-party apps for their students: use a personal Outlook address or Gmail instead.
+When Outlook is connected, drafts go there; otherwise to the IMAP mailbox.
+
+## Email (IMAP: Gmail, iCloud...)
+
+Ross creates **drafts** in your mailbox (IMAP `APPEND` to the Drafts folder) and will read the inbox to
 detect replies. It never sends: you review and send from your mail app.
 
 | Provider | IMAP server            | App password                                                        |
@@ -40,9 +61,8 @@ detect replies. It never sends: you review and send from your mail app.
 | Gmail    | `imap.gmail.com:993`   | Turn on 2-Step Verification, then myaccount.google.com/apppasswords |
 | iCloud   | `imap.mail.me.com:993` | account.apple.com > App-Specific Passwords                          |
 
-The IMAP server is deduced from the address when the field is left on its default. **Outlook, Hotmail and most
-Microsoft 365 (school or company) mailboxes do not work**: Microsoft turned off password logins for IMAP in
-September 2024 and requires OAuth, which Career OS does not support yet.
+The IMAP server is deduced from the address when the field is left on its default. For Outlook, Hotmail and
+Microsoft 365, use the Outlook card above (IMAP passwords are refused by Microsoft).
 
 Use "Créer un brouillon de test" to check: a draft addressed to yourself appears in your Drafts folder.
 Revoke the app password from your provider at any time.
@@ -51,10 +71,22 @@ Revoke the app password from your provider at any time.
 
 Contacts > "Importer Excel / CSV". Columns are detected from the header row (French or English: Prénom, Nom,
 Email, Société, Poste, LinkedIn, Site...) and can be corrected before import. A preview shows new rows,
-duplicates (same email, same LinkedIn, or same name + company, in the file or already in Career OS) and
+duplicates (same email, same LinkedIn, or same name + company, in the file or already in Ross) and
 incomplete rows. Companies are created on the way and matched by domain, then by name; personal mailbox domains
 (gmail.com, outlook.fr...) are never used as company domains. Imported emails are marked "Fourni par toi", not
 "Vérifié". Domains already in your CRM are passed to search providers as `excludeDomains`.
+
+## Spontaneous target list (Excel)
+
+Spontanées > "Importer ma liste". Every tab holding a list is read (a title row above the headers is fine);
+summary tabs are skipped and tabs that track job offers (a "Lien de l'offre" column) are unchecked by default.
+A row may name only the company: it becomes a followed company to prospect. Cells such as "À identifier" or "?"
+are treated as empty. Ross keeps the company, website, decision maker, role, email, LinkedIn, city, category and
+notes, and ignores the other columns (scores, formulas).
+
+"Compléter" then works in batches of 5 to 25 followed companies: one Exa search finds the official website (kept
+only when the domain matches the company name), then Hunter looks for HR, recruiters and executives with a public
+email. Companies already tried are not retried. Nothing is guessed: an unsure website is left empty and listed.
 
 ## Applications import and export (Excel)
 

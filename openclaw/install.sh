@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the Career OS agent team into your local OpenClaw.
+# Installs the Ross agent team into your local OpenClaw.
 # Read openclaw/README.md first. This changes your OpenClaw configuration.
 set -euo pipefail
 
@@ -25,4 +25,4 @@ done
 
 echo
 echo "Done. Next: enable the gateway HTTP API (see README), restart the gateway,"
-echo "then test the connection in Career OS > Settings > Integrations."
+echo "then test the connection in Ross > Settings > Connections."

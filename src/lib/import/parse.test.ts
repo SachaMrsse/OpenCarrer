@@ -39,3 +39,21 @@ describe("parseCsv", () => {
     ]);
   });
 });
+
+describe("findTable / mergeTables", () => {
+  it("skips a title row and stacks tabs by header name", async () => {
+    const { findTable, mergeTables } = await import("./parse");
+    const a = findTable([["Émergentes"], ["Entreprise", "Ville"], ["Kyutai", "Paris"]])!;
+    const b = findTable([
+      ["Ville", "Entreprise", "Score"],
+      ["Bordeaux", "Tehtris", "8"],
+    ])!;
+    expect(a.headers).toEqual(["Entreprise", "Ville"]);
+    const m = mergeTables([a, b]);
+    expect(m.headers).toEqual(["Entreprise", "Ville", "Score"]);
+    expect(m.rows).toEqual([
+      ["Kyutai", "Paris", ""],
+      ["Tehtris", "Bordeaux", "8"],
+    ]);
+  });
+});

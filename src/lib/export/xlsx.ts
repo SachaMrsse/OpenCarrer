@@ -58,7 +58,7 @@ async function applicationRows(userId: string) {
 /** Builds an .xlsx export. Column names match what the importer recognizes, so files round-trip. */
 export async function buildExport(userId: string, type: ExportType): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Career OS";
+  wb.creator = "Ross";
   if (type === "applications" || type === "all") {
     addSheet(
       wb,
@@ -81,7 +81,7 @@ export async function buildExport(userId: string, type: ExportType): Promise<Buf
     );
   }
   if (type === "contacts" || type === "all") {
-    const rows = (await listContacts(userId)).filter((c) => !c.isDemo);
+    const rows = (await listContacts(userId, undefined, 100_000)).filter((c) => !c.isDemo);
     addSheet(
       wb,
       "Personnes",
@@ -99,7 +99,7 @@ export async function buildExport(userId: string, type: ExportType): Promise<Buf
     );
   }
   if (type === "companies" || type === "all") {
-    const rows = (await listCompanies(userId)).filter((c) => !c.isDemo);
+    const rows = (await listCompanies(userId, undefined, false, 100_000)).filter((c) => !c.isDemo);
     addSheet(
       wb,
       "Entreprises",

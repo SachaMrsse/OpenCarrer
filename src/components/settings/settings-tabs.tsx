@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  { href: "/settings", label: "Intégrations" },
+  { href: "/settings", label: "Connexions" },
   { href: "/settings/agents", label: "Agents" },
   { href: "/settings/appearance", label: "Apparence" },
 ];

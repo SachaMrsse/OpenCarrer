@@ -4,14 +4,14 @@ import { resolveAI } from "@/lib/ai/resolve";
 import { getCompany } from "@/lib/data/companies";
 import { getDefaultResume, pickResume } from "@/lib/data/resumes";
 import { db, schema } from "@/lib/db";
-import { connectionFrom, createDraft } from "@/lib/email/imap";
-import { MissingIntegrationError, requireCredential } from "@/lib/integrations/credentials";
+import { saveDraft } from "@/lib/email/mailbox";
+import { MissingIntegrationError } from "@/lib/integrations/credentials";
 import { readStoredFile } from "@/lib/storage";
 import { buildSystemPrompt, buildUserPrompt, parseEmail, type Language } from "./prompt";
 
 const { emailDrafts, contacts, profiles, applications, applicationEvents, user: users } = schema;
 
-/** Writes a personalized email with the configured AI and stores it as a Career OS draft. */
+/** Writes a personalized email with the configured AI and stores it as a Ross draft. */
 export async function generateOutreachEmail(
   userId: string,
   companyId: string,
@@ -21,7 +21,7 @@ export async function generateOutreachEmail(
   const company = await getCompany(userId, companyId);
   if (!company) throw new Error("Entreprise introuvable.");
   const ai = await resolveAI(userId);
-  if (!ai) throw new MissingIntegrationError("Connecte une IA dans Paramètres > Intégrations.");
+  if (!ai) throw new MissingIntegrationError("Connecte une IA dans Paramètres > Connexions.");
 
   const [[profile], [me], resume] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.userId, userId)),
@@ -104,14 +104,13 @@ export async function saveDraftToMailbox(userId: string, id: string) {
     .where(and(eq(emailDrafts.userId, userId), eq(emailDrafts.id, id)));
   if (!draft) throw new Error("Brouillon introuvable.");
   if (!draft.toEmail) throw new Error("Ajoute l'adresse du destinataire.");
-  const cred = await requireCredential(userId, "email");
 
   const resume = draft.resumeId
     ? (await db.select().from(schema.resumes).where(eq(schema.resumes.id, draft.resumeId)))[0]
     : await getDefaultResume(userId);
   const attachments = resume ? [{ filename: resume.fileName, content: await readStoredFile(resume.storagePath) }] : [];
 
-  const folder = await createDraft(connectionFrom(cred.config, cred.secret!), {
+  const folder = await saveDraft(userId, {
     to: draft.toEmail,
     subject: draft.subject,
     text: draft.body,

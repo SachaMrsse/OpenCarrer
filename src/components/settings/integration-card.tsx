@@ -8,7 +8,7 @@ import {
   testIntegrationAction,
   type ActionResult,
 } from "@/app/(app)/settings/actions";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import type { IntegrationStatus } from "@/lib/integrations/types";
 import { cn } from "@/lib/utils";
@@ -28,6 +28,8 @@ export interface IntegrationCardProps {
   costNote?: string;
   available: boolean;
   availableInPhase?: number;
+  /** Connected through an OAuth redirect (Microsoft) instead of a pasted key. */
+  oauth?: boolean;
   view: {
     status: IntegrationStatus;
     source: "user" | "env" | null;
@@ -46,7 +48,7 @@ export function IntegrationCard(p: IntegrationCardProps) {
   const configured = Boolean(p.view.source);
 
   return (
-    <div className="border-b border-border py-6 last:border-0">
+    <div className="py-5">
       <div className="flex items-start justify-between gap-6">
         <div>
           <div className="flex items-center gap-2.5">
@@ -66,7 +68,63 @@ export function IntegrationCard(p: IntegrationCardProps) {
         )}
       </div>
 
-      {p.available && (
+      <ol className="mt-4 max-w-xl list-decimal space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">
+        {p.setup.map((s) => (
+          <li key={s}>{s}</li>
+        ))}
+      </ol>
+      {p.costNote && <p className="mt-2 max-w-xl text-xs text-muted-foreground/80">{p.costNote}</p>}
+
+      {p.available && p.oauth && (
+        <div className="mt-4 space-y-3">
+          {p.view.config.user && p.view.source === "user" && (
+            <p className="text-sm">
+              Boîte connectée : <span className="font-medium">{p.view.config.user}</span>
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <a href="/api/oauth/microsoft/start" className={buttonVariants({ variant: "primary", size: "sm" })}>
+              {p.view.source === "user" ? "Reconnecter avec Microsoft" : "Se connecter avec Microsoft"}
+            </a>
+            {p.view.source === "user" && (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => startTransition(async () => setOther(await testIntegrationAction(p.id)))}
+                >
+                  Tester
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => startTransition(async () => setOther(await createTestDraftAction(p.id)))}
+                >
+                  Créer un brouillon de test
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() => startTransition(async () => setOther(await removeIntegrationAction(p.id)))}
+                >
+                  Déconnecter
+                </Button>
+              </>
+            )}
+          </div>
+          {(other || p.view.lastMessage) && (
+            <p className={cn("text-xs", other ? (other.ok ? "text-success" : "text-danger") : "text-muted-foreground")}>
+              {other?.message ?? p.view.lastMessage}
+            </p>
+          )}
+        </div>
+      )}
+
+      {p.available && !p.oauth && (
         <form
           action={(fd) => {
             setOther(null);
@@ -126,7 +184,7 @@ export function IntegrationCard(p: IntegrationCardProps) {
                 type="button"
                 size="sm"
                 disabled={saving || busy}
-                onClick={() => startTransition(async () => setOther(await createTestDraftAction()))}
+                onClick={() => startTransition(async () => setOther(await createTestDraftAction(p.id)))}
               >
                 Créer un brouillon de test
               </Button>
@@ -139,7 +197,7 @@ export function IntegrationCard(p: IntegrationCardProps) {
                 disabled={saving || busy}
                 onClick={() => startTransition(async () => setOther(await removeIntegrationAction(p.id)))}
               >
-                Retirer la clé
+                Retirer
               </Button>
             )}
           </div>
@@ -153,16 +211,6 @@ export function IntegrationCard(p: IntegrationCardProps) {
           )}
         </form>
       )}
-
-      <details className="mt-3 max-w-xl text-xs text-muted-foreground">
-        <summary className="cursor-pointer select-none hover:text-foreground">Comment configurer</summary>
-        <ol className="mt-2 list-decimal space-y-1 pl-4">
-          {p.setup.map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-        </ol>
-        {p.costNote && <p className="mt-2">{p.costNote}</p>}
-      </details>
     </div>
   );
 }

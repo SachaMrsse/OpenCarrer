@@ -27,7 +27,7 @@ export async function setHiddenWidgets(userId: string, hidden: string[]) {
     .onConflictDoUpdate({ target: schema.userSettings.userId, set: { hiddenWidgets: hidden } });
 }
 
-const AI_CHOICES = ["auto", "claude-cli", "anthropic", "openai"] as const;
+const AI_CHOICES = ["auto", "claude-cli", "anthropic", "openai", "gemini"] as const;
 export type AIPreference = (typeof AI_CHOICES)[number];
 
 export async function getAIPreference(userId: string): Promise<AIPreference> {

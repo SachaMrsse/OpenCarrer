@@ -24,7 +24,7 @@ export default async function ContactsPage({
     <>
       <PageHeader
         title="Contacts"
-        description="Les personnes que tu connais ou que Career OS a trouvées. Les agents ne recherchent pas ce qui est déjà ici."
+        description="Les personnes que tu connais ou que Ross a trouvées. Les agents ne recherchent pas ce qui est déjà ici."
         actions={
           <>
             <SearchBox defaultValue={q} placeholder="Nom, email, poste, entreprise" />

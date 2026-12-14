@@ -60,3 +60,11 @@ export const openaiProvider = createOpenAICompatibleProvider({
   baseUrl: "https://api.openai.com/v1",
   defaultModel: "gpt-5",
 });
+
+// Google Gemini through its OpenAI-compatible endpoint (same request format).
+export const geminiProvider = createOpenAICompatibleProvider({
+  id: "gemini",
+  name: "Google Gemini",
+  baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+  defaultModel: "gemini-3.8-flash",
+});

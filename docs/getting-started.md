@@ -25,7 +25,7 @@ pnpm dev          # http://localhost:3000
 Create your account on the login page ("Premier lancement ? Créer un compte"), then set `ALLOW_SIGNUP=false`
 and restart to close sign-ups.
 
-Add your API keys in **Paramètres > Intégrations**. None is required to start.
+Add your API keys in **Paramètres > Connexions**. None is required to start.
 
 ## Useful commands
 

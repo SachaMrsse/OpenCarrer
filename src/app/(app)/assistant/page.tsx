@@ -8,29 +8,50 @@ import { TASKS, type Task } from "@/lib/assistant/prompt";
 import { listAssistantRuns } from "@/lib/assistant/run";
 import { requireUser } from "@/lib/auth/session";
 import { listCompanies } from "@/lib/data/crm";
+import { listResumes } from "@/lib/data/resumes";
+import { db, schema } from "@/lib/db";
+import { eq } from "drizzle-orm";
 import { deleteRunAction } from "./actions";
 
 const fmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" });
 
 export default async function AssistantPage() {
   const user = await requireUser();
-  const [ai, companies, runs] = await Promise.all([
+  const [ai, companies, runs, resumes, [profile]] = await Promise.all([
     resolveAI(user.id),
     listCompanies(user.id),
     listAssistantRuns(user.id),
+    listResumes(user.id),
+    db
+      .select({ headline: schema.profiles.headline, background: schema.profiles.background })
+      .from(schema.profiles)
+      .where(eq(schema.profiles.userId, user.id)),
   ]);
+  const known = [
+    { ok: Boolean(profile?.headline), label: profile?.headline ? "Profil rempli" : "Profil vide" },
+    { ok: Boolean(profile?.background), label: profile?.background ? "Parcours détaillé" : "Parcours à compléter" },
+    { ok: resumes.length > 0, label: `${resumes.length} CV` },
+    { ok: Boolean(ai), label: ai ? `IA : ${ai.provider.name}` : "Aucune IA connectée" },
+  ];
 
   return (
     <>
       <PageHeader
         title="Assistant"
-        description="CV, lettres et messages ciblés à partir de ton profil. Rien n'est envoyé : tu relis, tu copies."
-        actions={
-          <Link href="/profile" className="text-xs text-muted-foreground underline-offset-4 hover:underline">
-            Compléter mon profil
-          </Link>
-        }
+        description="Choisis ce que tu veux, donne l'entreprise ou l'offre, Ross rédige à partir de ton profil. Rien n'est envoyé."
       />
+      <div className="-mt-4 mb-8 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span>Ce que Ross utilise :</span>
+        {known.map((k) => (
+          <span key={k.label} className="inline-flex items-center gap-1.5">
+            <span className={k.ok ? "size-1.5 rounded-full bg-success" : "size-1.5 rounded-full bg-warning"} />
+            {k.label}
+          </span>
+        ))}
+        <Link href="/profile" className="underline-offset-4 hover:text-foreground hover:underline">
+          Modifier mon profil
+        </Link>
+      </div>
       <AssistantForm companies={companies.map((c) => c.name)} aiReady={Boolean(ai)} />
 
       {runs.length > 0 && (

@@ -8,7 +8,14 @@ import { Button } from "@/components/ui/button";
 import { IMPORT_FIELDS, type ColumnMapping, type ImportField } from "@/lib/import/mapping";
 import { cn } from "@/lib/utils";
 
-export function ImportPanel({ onDone }: { onDone?: () => void }) {
+export function ImportPanel({
+  onDone,
+  mode = "contacts",
+}: {
+  onDone?: () => void;
+  /** "spontaneous": a list of target companies, with or without a person per row. */
+  mode?: "contacts" | "spontaneous";
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [analysis, setAnalysis] = useState<ImportAnalysis | null>(null);
@@ -16,11 +23,13 @@ export function ImportPanel({ onDone }: { onDone?: () => void }) {
   const [dragging, setDragging] = useState(false);
   const [pending, start] = useTransition();
 
-  function analyze(f: File, mapping?: ColumnMapping) {
+  function analyze(f: File, mapping?: ColumnMapping, sheets?: string[]) {
     setMessage(null);
     const fd = new FormData();
     fd.set("file", f);
+    fd.set("mode", mode);
     if (mapping) fd.set("mapping", JSON.stringify(mapping));
+    if (sheets) fd.set("sheets", JSON.stringify(sheets));
     start(async () => {
       const res = await analyzeImportAction(fd);
       if (res.ok) setAnalysis(res);
@@ -42,20 +51,38 @@ export function ImportPanel({ onDone }: { onDone?: () => void }) {
     const mapping = { ...analysis.mapping };
     if (value === "") delete mapping[field];
     else mapping[field] = Number(value);
-    analyze(file, mapping);
+    analyze(file, mapping, includedTabs());
+  }
+
+  function includedTabs() {
+    return analysis?.tabs?.filter((t) => t.included).map((t) => t.name);
+  }
+
+  function toggleTab(name: string) {
+    if (!file || !analysis?.tabs) return;
+    const next = analysis.tabs.map((t) => (t.name === name ? { ...t, included: !t.included } : t));
+    // Columns may move when tabs change: let the server detect them again.
+    analyze(
+      file,
+      undefined,
+      next.filter((t) => t.included).map((t) => t.name),
+    );
   }
 
   function commit() {
     if (!file || !analysis) return;
     const fd = new FormData();
     fd.set("file", file);
+    fd.set("mode", mode);
     fd.set("mapping", JSON.stringify(analysis.mapping));
+    const tabs = includedTabs();
+    if (tabs) fd.set("sheets", JSON.stringify(tabs));
     start(async () => {
       const res = await commitImportAction(fd);
       if (!res.ok) return setMessage({ ok: false, text: res.message });
       setMessage({
         ok: true,
-        text: `${res.contactsCreated} contacts et ${res.companiesCreated} entreprises ajoutés. ${res.duplicates} doublons ignorés.`,
+        text: `${res.companiesCreated} entreprises et ${res.contactsCreated} personnes ajoutées. ${res.duplicates} déjà connues, ignorées.`,
       });
       setAnalysis(null);
       setFile(null);
@@ -89,7 +116,9 @@ export function ImportPanel({ onDone }: { onDone?: () => void }) {
             {pending ? "Lecture du fichier…" : "Dépose ton fichier Excel ou CSV"}
           </span>
           <span className="text-xs text-muted-foreground">
-            .xlsx ou .csv, 5 Mo max. La première ligne doit contenir les noms de colonnes.
+            {mode === "spontaneous"
+              ? "Ta liste d'entreprises cibles (.xlsx ou .csv). Ross garde l'entreprise, le site, le décideur, son email et la ville, et ignore le reste."
+              : ".xlsx ou .csv, 5 Mo max. La première ligne doit contenir les noms de colonnes."}
           </span>
         </button>
       )}
@@ -114,6 +143,22 @@ export function ImportPanel({ onDone }: { onDone?: () => void }) {
               {analysis.counts.invalid > 0 && <Badge tone="danger">{analysis.counts.invalid} incomplets</Badge>}
             </div>
           </div>
+
+          {analysis.tabs && analysis.tabs.length > 1 && (
+            <fieldset>
+              <legend className="mb-2 text-xs font-medium text-muted-foreground">
+                Onglets lus. Les onglets de suivi d&apos;offres sont décochés par défaut.
+              </legend>
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                {analysis.tabs.map((t) => (
+                  <label key={t.name} className="flex items-center gap-1.5 text-xs">
+                    <input type="checkbox" checked={t.included} disabled={pending} onChange={() => toggleTab(t.name)} />
+                    {t.name} <span className="text-muted-foreground tabular-nums">({t.rows})</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
 
           <div>
             <p className="mb-2 text-xs font-medium text-muted-foreground">Colonnes détectées. Corrige si besoin.</p>
@@ -172,7 +217,9 @@ export function ImportPanel({ onDone }: { onDone?: () => void }) {
 
           <div className="flex items-center gap-2">
             <Button variant="primary" size="sm" onClick={commit} disabled={pending || analysis.counts.new === 0}>
-              {pending ? "Import…" : `Importer ${analysis.counts.new} contacts`}
+              {pending
+                ? "Import…"
+                : `Importer ${analysis.counts.new} ${mode === "spontaneous" ? "lignes" : "contacts"}`}
             </Button>
             <Button
               size="sm"

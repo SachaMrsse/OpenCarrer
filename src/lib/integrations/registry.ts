@@ -3,14 +3,16 @@ import Anthropic from "@anthropic-ai/sdk";
 import { anthropicProvider } from "@/lib/ai/providers/anthropic";
 import { claudeCliEnabled, runClaudeCli } from "@/lib/ai/providers/claude-cli";
 import { connectionFrom, EMAIL_PRESETS, verifyEmail } from "@/lib/email/imap";
-import { openaiProvider } from "@/lib/ai/providers/openai";
+import { microsoftConfigured, microsoftRedirectUri, verifyMicrosoft } from "@/lib/email/microsoft";
+import { geminiProvider, openaiProvider } from "@/lib/ai/providers/openai";
 import { verifyOpenClaw } from "@/lib/openclaw/client";
 import { HunterError, hunterAccount } from "@/lib/contacts/hunter";
 import { exaProvider } from "@/lib/search/providers/exa";
 import { networkError } from "./http";
 import type { ResolvedCredential, VerifyResult } from "./types";
 
-export type IntegrationId = "claude-cli" | "anthropic" | "openai" | "exa" | "hunter" | "openclaw" | "email";
+export type IntegrationId =
+  "claude-cli" | "anthropic" | "openai" | "gemini" | "exa" | "hunter" | "openclaw" | "outlook" | "email";
 
 export interface ConfigField {
   key: string;
@@ -37,6 +39,8 @@ export interface IntegrationDefinition {
   fields: ConfigField[];
   setup: string[];
   costNote?: string;
+  /** Connected through an OAuth redirect instead of a pasted key. */
+  oauth?: boolean;
   /** False when the integration is planned but not usable yet. */
   available: boolean;
   availableInPhase?: number;
@@ -66,8 +70,8 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     ],
     setup: [
       "Installe Claude Code et connecte-toi avec ton compte Claude : claude puis /login.",
-      "Ajoute CLAUDE_CLI_ENABLED=true dans .env.local, puis relance Career OS.",
-      "Fonctionne seulement si Career OS tourne sur la même machine (pas dans Docker).",
+      "Ajoute CLAUDE_CLI_ENABLED=true dans .env.local, puis relance Ross.",
+      "Fonctionne seulement si Ross tourne sur la même machine (pas dans Docker).",
     ],
     costNote:
       "Consomme les limites d'usage de ton abonnement Claude. Le CLI est lancé sans aucun outil : il ne peut ni lire tes fichiers ni exécuter de commandes.",
@@ -154,6 +158,32 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     },
   },
   {
+    id: "gemini",
+    name: "Google Gemini",
+    category: "IA",
+    requiresSecret: true,
+    description: "Fournisseur IA alternatif, via l'API Gemini de Google.",
+    capabilities: ["Rédaction", "Analyse"],
+    secretLabel: "Clé API",
+    secretPlaceholder: "AIza...",
+    envSecret: "GEMINI_API_KEY",
+    fields: [{ key: "model", label: "Modèle (optionnel)", placeholder: "gemini-3.8-flash", envVar: "GEMINI_MODEL" }],
+    setup: ["Crée une clé sur aistudio.google.com > Get API key."],
+    costNote: "Gratuit dans certaines limites, puis facturé à l'usage par Google sur ton compte.",
+    available: true,
+    async verify(cred) {
+      try {
+        const models = await geminiProvider.listModels(cred.secret!);
+        return { status: "connected", message: `Clé valide. ${models.length} modèles visibles.` };
+      } catch (err) {
+        const s = errorStatus(err);
+        if (s === 400 || s === 401 || s === 403)
+          return { status: "invalid_credentials", message: "Google a refusé la clé." };
+        return networkError(err, "Gemini");
+      }
+    },
+  },
+  {
     id: "exa",
     name: "Exa",
     category: "Recherche",
@@ -216,7 +246,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     name: "OpenClaw",
     category: "Agents",
     requiresSecret: true,
-    description: "Orchestration des agents Career OS : un agent par action.",
+    description: "Orchestration des agents Ross : un agent par action.",
     capabilities: ["Career Manager", "Sous-agents", "Skills", "Automatisations"],
     secretLabel: "Token du gateway",
     secretPlaceholder: "Token d'authentification du gateway",
@@ -234,7 +264,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
       "Lance le gateway : openclaw daemon start (ou openclaw gateway).",
       "Active l'API HTTP : gateway.http.endpoints.chatCompletions.enabled = true.",
       "Récupère le token du gateway (openclaw dashboard l'utilise) et colle-le ici.",
-      "Installe les agents Career OS : voir openclaw/README.md dans le repo.",
+      "Installe les agents Ross : voir openclaw/README.md dans le repo.",
     ],
     costNote: "Ce token donne un accès opérateur complet à ton gateway. Garde le gateway en local (loopback).",
     available: true,
@@ -246,12 +276,42 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     },
   },
   {
+    id: "outlook",
+    name: "Outlook / Microsoft 365",
+    category: "Email",
+    requiresSecret: true,
+    oauth: true,
+    description:
+      "Ta boîte Outlook, Hotmail ou Microsoft 365 (école, entreprise), connectée par Microsoft. Ross crée des brouillons, n'envoie jamais rien.",
+    capabilities: ["Brouillons", "Pièces jointes"],
+    secretLabel: "",
+    secretPlaceholder: "",
+    envSecret: "",
+    fields: [{ key: "user", label: "Adresse", placeholder: "", envVar: "OUTLOOK_USER" }],
+    setup: [
+      "Clique sur « Se connecter avec Microsoft » et accepte l'accès aux brouillons.",
+      "Certaines écoles bloquent les applications externes : dans ce cas, utilise une adresse Outlook personnelle ou Gmail.",
+    ],
+    costNote:
+      "Gratuit. Tu peux retirer l'accès à tout moment sur account.microsoft.com > Confidentialité > Applications.",
+    available: true,
+    async verify(cred) {
+      if (!microsoftConfigured()) {
+        return {
+          status: "connection_error",
+          message: `Connexion Microsoft non configurée sur ce serveur (MICROSOFT_CLIENT_ID). URL de redirection à déclarer : ${microsoftRedirectUri()}`,
+        };
+      }
+      return verifyMicrosoft(cred.secret!);
+    },
+  },
+  {
     id: "email",
-    name: "Email",
+    name: "Gmail et autres (IMAP)",
     category: "Email",
     requiresSecret: true,
     description:
-      "Ta boîte mail pour préparer des brouillons de candidature et repérer les réponses. Career OS n'envoie jamais rien.",
+      "Ta boîte mail pour préparer des brouillons de candidature et repérer les réponses. Ross n'envoie jamais rien.",
     capabilities: ["Brouillons", "Pièces jointes", "Détection des réponses"],
     secretLabel: "Mot de passe d'application",
     secretPlaceholder: "16 caractères, pas ton mot de passe habituel",

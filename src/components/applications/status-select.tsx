@@ -1,28 +1,9 @@
 "use client";
 
 import { useTransition } from "react";
-import { STATUS_LABELS } from "@/lib/stats/labels";
+import { STATUS_LABELS, STATUS_ORDER } from "@/lib/stats/labels";
 import type { Status } from "@/lib/stats/funnel";
 import { cn } from "@/lib/utils";
-
-export const STATUS_ORDER: Status[] = [
-  "discovered",
-  "saved",
-  "to_apply",
-  "preparing",
-  "applied",
-  "screening",
-  "interview",
-  "technical_interview",
-  "final_interview",
-  "team_matching",
-  "offer",
-  "accepted",
-  "declined",
-  "rejected",
-  "withdrawn",
-  "no_response",
-];
 
 /** Changes an application's status as soon as a value is picked. */
 export function StatusSelect({

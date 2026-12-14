@@ -10,7 +10,7 @@ docker compose up -d
 Compose starts Postgres, applies migrations, then the app on `127.0.0.1:3000`. On a VPS, put a reverse proxy
 (Caddy, nginx) with HTTPS in front and set `NEXT_PUBLIC_APP_URL` to the public URL.
 
-External providers (Anthropic, OpenAI, Exa) are paid by you on your own accounts. Career OS has no central
+External providers (Anthropic, OpenAI, Exa) are paid by you on your own accounts. Ross has no central
 server and no subscription.
 
 ## Update

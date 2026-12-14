@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, ilike, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { classifyRows, normalizeName, type ImportRow, type KnownData, type RowVerdict } from "@/lib/import/mapping";
 
@@ -16,7 +16,16 @@ export async function loadKnown(userId: string): Promise<KnownData> {
     .from(contacts)
     .leftJoin(companies, eq(companies.id, contacts.companyId))
     .where(eq(contacts.userId, userId));
-  const known: KnownData = { emails: new Set(), linkedins: new Set(), nameCompany: new Set() };
+  const orgs = await db
+    .select({ name: companies.name, domain: companies.domain })
+    .from(companies)
+    .where(eq(companies.userId, userId));
+  const known: KnownData = {
+    emails: new Set(),
+    linkedins: new Set(),
+    nameCompany: new Set(),
+    companies: new Set(orgs.flatMap((o) => [normalizeName(o.name), ...(o.domain ? [o.domain] : [])])),
+  };
   for (const r of rows) {
     if (r.email) known.emails.add(r.email.toLowerCase());
     if (r.linkedin) known.linkedins.add(r.linkedin);
@@ -34,13 +43,24 @@ export async function knownCompanyDomains(userId: string): Promise<string[]> {
   return rows.map((r) => r.domain!);
 }
 
-export async function classifyForUser(userId: string, rows: ImportRow[]): Promise<RowVerdict[]> {
-  return classifyRows(rows, await loadKnown(userId));
+export interface ImportOptions {
+  /** Accept rows that name only a company (spontaneous target lists). */
+  companyOnly?: boolean;
+  /** Follow every company of the file, so it shows up in Spontanées. */
+  follow?: boolean;
+}
+
+export async function classifyForUser(
+  userId: string,
+  rows: ImportRow[],
+  opts: ImportOptions = {},
+): Promise<RowVerdict[]> {
+  return classifyRows(rows, await loadKnown(userId), opts);
 }
 
 /** Inserts the rows classified as new. Companies are matched by domain, then by name. */
-export async function importContacts(userId: string, rows: ImportRow[], source: string) {
-  const verdicts = await classifyForUser(userId, rows);
+export async function importContacts(userId: string, rows: ImportRow[], source: string, opts: ImportOptions = {}) {
+  const verdicts = await classifyForUser(userId, rows, opts);
   const fresh = rows.filter((_, i) => verdicts[i].status === "new");
 
   const existing = await db
@@ -49,6 +69,23 @@ export async function importContacts(userId: string, rows: ImportRow[], source: 
     .where(eq(companies.userId, userId));
   const byDomain = new Map(existing.filter((c) => c.domain).map((c) => [c.domain!, c.id]));
   const byName = new Map(existing.map((c) => [normalizeName(c.name), c.id]));
+
+  // A target list also follows the companies Ross already knew (duplicate rows included).
+  if (opts.follow) {
+    const known = new Set<string>();
+    rows.forEach((r, i) => {
+      if (verdicts[i].status !== "duplicate") return;
+      const id =
+        (r.companyDomain && byDomain.get(r.companyDomain)) || (r.company && byName.get(normalizeName(r.company)));
+      if (id) known.add(id);
+    });
+    if (known.size > 0) {
+      await db
+        .update(companies)
+        .set({ isFavorite: true })
+        .where(and(eq(companies.userId, userId), inArray(companies.id, [...known])));
+    }
+  }
 
   let companiesCreated = 0;
   let contactsCreated = 0;
@@ -67,6 +104,11 @@ export async function importContacts(userId: string, rows: ImportRow[], source: 
             name,
             domain: r.companyDomain,
             website: r.companyDomain ? `https://${r.companyDomain}` : null,
+            sector: r.sector,
+            location: r.location,
+            notes: !r.fullName && !r.email ? r.notes : null,
+            source: "import",
+            isFavorite: Boolean(opts.follow),
             tags: ["import"],
           })
           .onConflictDoNothing()
@@ -86,6 +128,14 @@ export async function importContacts(userId: string, rows: ImportRow[], source: 
           byName.set(normalizeName(name), companyId);
         }
       }
+
+      if (opts.follow && companyId) {
+        await tx
+          .update(companies)
+          .set({ isFavorite: true })
+          .where(and(eq(companies.userId, userId), eq(companies.id, companyId)));
+      }
+      if (!r.fullName && !r.email) continue; // company-only row
 
       const inserted = await tx
         .insert(contacts)
@@ -114,7 +164,7 @@ export async function importContacts(userId: string, rows: ImportRow[], source: 
   };
 }
 
-export async function listContacts(userId: string, q?: string) {
+export async function listContacts(userId: string, q?: string, limit = 500) {
   const term = q?.trim() ? `%${q.trim()}%` : null;
   return db
     .select({
@@ -146,10 +196,10 @@ export async function listContacts(userId: string, q?: string) {
       ),
     )
     .orderBy(asc(contacts.fullName))
-    .limit(500);
+    .limit(limit);
 }
 
-export async function listCompanies(userId: string, q?: string, followedOnly = false) {
+export async function listCompanies(userId: string, q?: string, followedOnly = false, limit = 500) {
   const term = q?.trim() ? `%${q.trim()}%` : null;
   const contactCount = db
     .select({ companyId: contacts.companyId, n: count().as("contact_n") })
@@ -189,5 +239,5 @@ export async function listCompanies(userId: string, q?: string, followedOnly = f
       ),
     )
     .orderBy(asc(companies.name))
-    .limit(500);
+    .limit(limit);
 }

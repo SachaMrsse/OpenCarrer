@@ -13,7 +13,7 @@
    ```
 2. Register it in `src/lib/ai/registry.ts`.
 3. Add an entry in `src/lib/integrations/registry.ts` (name, env var, setup steps, `verify`) so it appears in
-   Settings > Integrations with its status.
+   Settings > Connections with its status.
 4. Document the env var in `.env.example`.
 
 No other file needs to change.

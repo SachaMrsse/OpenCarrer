@@ -35,7 +35,7 @@ export async function verifyOpenClaw(conn: OpenClawConnection): Promise<VerifyRe
     const careerAgents = agents.filter((a) => a.startsWith("careeros-"));
     return {
       status: "connected",
-      message: `Gateway joignable. ${agents.length} agents visibles, dont ${careerAgents.length} agents Career OS.`,
+      message: `Gateway joignable. ${agents.length} agents visibles, dont ${careerAgents.length} agents Ross.`,
       details: { agents: careerAgents },
     };
   } catch (err) {

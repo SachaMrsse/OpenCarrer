@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { setAIPreference, setHiddenWidgets, WIDGETS } from "@/lib/data/settings";
-import { connectionFrom, createDraft } from "@/lib/email/imap";
-import { deleteCredential, resolveCredential, saveCredential, verifyIntegration } from "@/lib/integrations/credentials";
+import { mailboxAddress, saveDraft } from "@/lib/email/mailbox";
+import { deleteCredential, saveCredential, verifyIntegration } from "@/lib/integrations/credentials";
 import { getIntegration } from "@/lib/integrations/registry";
 
 export interface ActionResult {
@@ -78,18 +78,21 @@ export async function setAIPreferenceAction(form: FormData) {
   revalidatePath("/settings");
 }
 
-export async function createTestDraftAction(): Promise<ActionResult> {
+export async function createTestDraftAction(provider: string): Promise<ActionResult> {
   const user = await requireUser();
-  const def = getIntegration("email")!;
-  const cred = await resolveCredential(user.id, def);
-  if (!cred.secret || !cred.config.user) return { ok: false, message: "Connecte d'abord ta boîte mail." };
-  // host/user come from the same source as the secret (see resolveCredential).
+  const only = provider === "outlook" ? "outlook" : "email";
+  const to = await mailboxAddress(user.id, only);
+  if (!to) return { ok: false, message: "Connecte d'abord ta boîte mail." };
   try {
-    const folder = await createDraft(connectionFrom(cred.config, cred.secret), {
-      to: cred.config.user,
-      subject: "Career OS : brouillon de test",
-      text: "Ce brouillon a été créé par Career OS pour vérifier la connexion. Tu peux le supprimer.",
-    });
+    const folder = await saveDraft(
+      user.id,
+      {
+        to,
+        subject: "Ross : brouillon de test",
+        text: "Ce brouillon a été créé par Ross pour vérifier la connexion. Tu peux le supprimer.",
+      },
+      only,
+    );
     return { ok: true, message: `Brouillon de test créé dans « ${folder} ». Rien n'a été envoyé.` };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "Échec de la création du brouillon." };

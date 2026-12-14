@@ -128,7 +128,14 @@ export function companyDrafts(userId: string, companyId: string) {
 /** One line per followed company: how far the spontaneous application has gone. */
 export async function spontaneousPipeline(userId: string) {
   const followed = await db
-    .select({ id: companies.id, name: companies.name, domain: companies.domain, intel: companies.intelUpdatedAt })
+    .select({
+      id: companies.id,
+      name: companies.name,
+      domain: companies.domain,
+      location: companies.location,
+      tags: companies.tags,
+      intel: companies.intelUpdatedAt,
+    })
     .from(companies)
     .where(and(eq(companies.userId, userId), eq(companies.isFavorite, true)))
     .orderBy(desc(companies.updatedAt));

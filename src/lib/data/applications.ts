@@ -154,7 +154,7 @@ export async function importApplications(userId: string, rows: AppRow[]) {
           source: r.source || "import",
           status: r.status,
           notes: r.notes || null,
-          appliedAt: r.appliedAt ?? (SENT.includes(r.status) ? sql`now()` : null),
+          appliedAt: r.appliedAt ?? (SENT.includes(r.status) && !r.dateUnreadable ? sql`now()` : null),
         })
         .returning({ id: applications.id });
       await tx.insert(applicationEvents).values({ userId, applicationId: app.id, toStatus: r.status });

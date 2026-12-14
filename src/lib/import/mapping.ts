@@ -9,6 +9,8 @@ export const IMPORT_FIELDS = [
   { key: "company", label: "Entreprise" },
   { key: "website", label: "Site / domaine" },
   { key: "linkedinUrl", label: "LinkedIn" },
+  { key: "sector", label: "Secteur" },
+  { key: "location", label: "Ville" },
   { key: "notes", label: "Notes" },
 ] as const;
 
@@ -16,7 +18,20 @@ export type ImportField = (typeof IMPORT_FIELDS)[number]["key"];
 export type ColumnMapping = Partial<Record<ImportField, number>>;
 
 const SYNONYMS: Record<ImportField, string[]> = {
-  fullName: ["nom complet", "full name", "fullname", "name", "contact", "personne", "nom et prenom", "prenom nom"],
+  fullName: [
+    "nom complet",
+    "full name",
+    "fullname",
+    "name",
+    "contact",
+    "personne",
+    "nom et prenom",
+    "prenom nom",
+    "decideur",
+    "dirigeant",
+    "interlocuteur",
+    "destinataire",
+  ],
   firstName: ["prenom", "first name", "firstname", "given name"],
   lastName: ["nom", "last name", "lastname", "surname", "nom de famille", "family name"],
   email: ["email", "e-mail", "mail", "adresse email", "adresse mail", "courriel", "email address"],
@@ -24,6 +39,8 @@ const SYNONYMS: Record<ImportField, string[]> = {
   company: ["entreprise", "societe", "company", "organisation", "organization", "boite", "employeur", "company name"],
   website: ["site", "site web", "website", "url", "domaine", "domain", "site internet"],
   linkedinUrl: ["linkedin", "profil linkedin", "linkedin url", "url linkedin", "linkedin profile"],
+  sector: ["secteur", "sector", "industrie", "industry", "domaine d activite", "categorie", "category"],
+  location: ["ville", "city", "localisation", "location", "lieu", "bureau", "bureaux", "pays"],
   notes: ["notes", "note", "commentaire", "commentaires", "comments", "remarques"],
 };
 
@@ -46,6 +63,8 @@ const CONTAINS_ORDER: ImportField[] = [
   "firstName",
   "lastName",
   "title",
+  "sector",
+  "location",
   "notes",
   "company",
   "fullName",
@@ -149,14 +168,23 @@ export interface ImportRow {
   company: string | null;
   companyDomain: string | null;
   linkedinUrl: string | null;
+  sector: string | null;
+  location: string | null;
   notes: string | null;
+}
+
+/** "À identifier", "n/a", "?", "-": a to-do written in the cell, not a value. */
+export function isPlaceholder(v: string): boolean {
+  return /^(a|à) (identifier|trouver|chercher|rechercher|confirmer|verifier|vérifier|completer|compléter)\b|^(n\/?a|tbd|todo|inconnu|aucun|none|null|[-–—?.]+)$/i.test(
+    v.trim(),
+  );
 }
 
 export function toImportRows(rows: string[][], mapping: ColumnMapping, firstLine = 2): ImportRow[] {
   const get = (row: string[], f: ImportField) => {
     const i = mapping[f];
     const v = i === undefined ? "" : (row[i] ?? "").toString().trim();
-    return v || null;
+    return v && !isPlaceholder(v) ? v : null;
   };
   return rows.map((row, i) => {
     const email = normalizeEmail(get(row, "email"));
@@ -170,6 +198,8 @@ export function toImportRows(rows: string[][], mapping: ColumnMapping, firstLine
       company: get(row, "company"),
       companyDomain: normalizeDomain(get(row, "website")) ?? companyDomainFromEmail(email),
       linkedinUrl: normalizeLinkedin(get(row, "linkedinUrl")),
+      sector: get(row, "sector"),
+      location: get(row, "location"),
       notes: get(row, "notes"),
     };
   });
@@ -180,20 +210,30 @@ export interface KnownData {
   linkedins: Set<string>;
   /** normalizeName(fullName) + "|" + normalizeName(company) */
   nameCompany: Set<string>;
+  /** normalizeName(company name) and company domains already in Ross. */
+  companies?: Set<string>;
 }
 
 export type RowVerdict =
   { status: "new" } | { status: "duplicate"; reason: string } | { status: "invalid"; reason: string };
 
-/** Classifies each row against what is already in Career OS and earlier rows of the same file. */
-export function classifyRows(rows: ImportRow[], known: KnownData): RowVerdict[] {
+/** Classifies each row against what is already in Ross and earlier rows of the same file. */
+export function classifyRows(rows: ImportRow[], known: KnownData, opts: { companyOnly?: boolean } = {}): RowVerdict[] {
   const seen: KnownData = {
     emails: new Set(known.emails),
     linkedins: new Set(known.linkedins),
     nameCompany: new Set(known.nameCompany),
   };
+  const companies = new Set(known.companies);
   return rows.map((r) => {
-    if (!r.fullName && !r.email) return { status: "invalid", reason: "Ni nom ni email" };
+    if (!r.fullName && !r.email) {
+      // A target list may name only the company: it becomes a company to prospect.
+      if (!opts.companyOnly || !(r.company || r.companyDomain)) return { status: "invalid", reason: "Ni nom ni email" };
+      const keys = [r.company && normalizeName(r.company), r.companyDomain].filter(Boolean) as string[];
+      if (keys.some((k) => companies.has(k))) return { status: "duplicate", reason: "Entreprise déjà connue" };
+      keys.forEach((k) => companies.add(k));
+      return { status: "new" };
+    }
     const nc = r.fullName && r.company ? `${normalizeName(r.fullName)}|${normalizeName(r.company)}` : null;
     if (r.email && seen.emails.has(r.email)) return { status: "duplicate", reason: "Email déjà connu" };
     if (r.linkedinUrl && seen.linkedins.has(r.linkedinUrl))

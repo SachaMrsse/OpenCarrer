@@ -1,5 +1,25 @@
 import type { Status } from "./funnel";
 
+/** Every status, in pipeline order. Lives here (not in a client component) so server code can use it. */
+export const STATUS_ORDER: Status[] = [
+  "discovered",
+  "saved",
+  "to_apply",
+  "preparing",
+  "applied",
+  "screening",
+  "interview",
+  "technical_interview",
+  "final_interview",
+  "team_matching",
+  "offer",
+  "accepted",
+  "declined",
+  "rejected",
+  "withdrawn",
+  "no_response",
+];
+
 export const STATUS_LABELS: Record<Status, string> = {
   discovered: "Découverte",
   saved: "Sauvegardée",

@@ -28,3 +28,15 @@ describe("application import", () => {
     expect(rows[0]).toMatchObject({ company: "Qonto", kind: "job", status: "applied" });
   });
 });
+
+describe("application import edge cases", () => {
+  it("prefers the outcome over the stage, and reads text dates", async () => {
+    const { mapStatus, parseDate } = await import("./applications");
+    expect(mapStatus("Refus après entretien")).toBe("rejected");
+    expect(mapStatus("Refusé après entretien technique")).toBe("rejected");
+    expect(mapStatus("Entretien technique")).toBe("technical_interview");
+    expect(parseDate("12 nov. 2026")?.toISOString().slice(0, 10)).toBe("2026-11-12");
+    expect(parseDate("Dec 3, 2026")?.toISOString().slice(0, 10)).toBe("2026-12-03");
+    expect(parseDate("31/02/2026")).toBeNull();
+  });
+});

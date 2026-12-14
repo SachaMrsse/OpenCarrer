@@ -13,7 +13,7 @@ Schema: `src/lib/db/schema/` (Drizzle). Migrations: `drizzle/` (plain SQL, commi
 | `applications`                               | `kind` = job or spontaneous, current `status`                                         |
 | `application_events`                         | Append-only status history. Feeds the Sankey diagram                                  |
 | `resumes`                                    | Uploaded CVs: file on disk (`STORAGE_DIR`), extracted text, default flag              |
-| `email_drafts`                               | Outreach emails: Career OS draft, or `in_mailbox` once saved to the Drafts folder     |
+| `email_drafts`                               | Outreach emails: Ross draft, or `in_mailbox` once saved to the Drafts folder          |
 | `agent_runs`                                 | Audit trail of agent actions                                                          |
 
 Every domain table has `user_id` with `ON DELETE CASCADE`: deleting a user deletes all their data.

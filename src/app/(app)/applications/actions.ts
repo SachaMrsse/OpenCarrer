@@ -14,7 +14,7 @@ import {
 import { detectAppColumns, toAppRows } from "@/lib/import/applications";
 import { parseSpreadsheet } from "@/lib/import/parse";
 import { searchJobs, type JobHit } from "@/lib/outreach/discover";
-import { STATUS_ORDER } from "@/components/applications/status-select";
+import { STATUS_ORDER } from "@/lib/stats/labels";
 import type { Status } from "@/lib/stats/funnel";
 
 const statusSchema = z.enum(STATUS_ORDER as [Status, ...Status[]]);

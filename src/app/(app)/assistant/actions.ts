@@ -12,6 +12,7 @@ const Schema = z.object({
   task: z.enum(Object.keys(TASKS) as [Task, ...Task[]]),
   language: z.enum(["fr", "en"]),
   company: z.string().trim().max(200).optional(),
+  recipient: z.string().trim().max(200).optional(),
   offer: z.string().trim().max(20000).optional(),
   question: z.string().trim().max(4000).optional(),
 });
@@ -22,6 +23,8 @@ export async function askAssistantAction(_prev: AssistantState, form: FormData):
   if (!parsed.success) return { ok: false, message: "Demande invalide." };
   const v = parsed.data;
   if (TASKS[v.task].needsOffer && !v.offer) return { ok: false, message: "Colle le texte de l'offre." };
+  if ((v.task === "email" || v.task === "linkedin") && !v.company)
+    return { ok: false, message: "Indique l'entreprise." };
   if ((v.task === "ask" || v.task === "answer") && !v.question) return { ok: false, message: "Écris ta question." };
   if (!v.offer && !v.question && !v.company)
     return { ok: false, message: "Indique au moins une entreprise, une offre ou une question." };
@@ -29,6 +32,7 @@ export async function askAssistantAction(_prev: AssistantState, form: FormData):
     const res = await runAssistant(user.id, {
       ...v,
       company: v.company || undefined,
+      recipient: v.recipient || undefined,
       offer: v.offer || undefined,
       question: v.question || undefined,
     });

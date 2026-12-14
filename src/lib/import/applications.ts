@@ -68,12 +68,19 @@ const STATUS_WORDS: [string, Status][] = [
   ["abandonne", "withdrawn"],
 ];
 
-/** Maps a free-text status ("Envoyé", "Refus", "Entretien") to a Career OS status. */
+const TERMINAL: Status[] = ["rejected", "no_response", "withdrawn", "accepted"];
+
+/** Maps a free-text status ("Envoyé", "Refus", "Entretien") to a Ross status. */
 export function mapStatus(raw: string): Status {
   const s = normalizeHeader(raw);
   if (!s) return "saved";
   const exact = STATUS_WORDS.find(([w]) => w === s);
   if (exact) return exact[1];
+  // Outcomes beat stages: "Refus après entretien" is a rejection, not an interview.
+  const outcome = STATUS_WORDS.filter(([, st]) => TERMINAL.includes(st))
+    .sort((a, b) => b[0].length - a[0].length)
+    .find(([w]) => s.includes(w));
+  if (outcome) return outcome[1];
   // Longest phrase first so "entretien technique" wins over "entretien".
   const contains = [...STATUS_WORDS].sort((a, b) => b[0].length - a[0].length).find(([w]) => s.includes(w));
   return contains?.[1] ?? "saved";
@@ -83,16 +90,43 @@ export function mapKind(raw: string): "job" | "spontaneous" {
   return /spontan/i.test(raw) ? "spontaneous" : "job";
 }
 
-/** Accepts 2026-03-01, 01/03/2026 or 1/3/26. Returns null when unclear. */
+const MONTHS: [RegExp, number][] = [
+  [/^jan/, 1],
+  [/^(fe|fév)/, 2],
+  [/^mar/, 3],
+  [/^(av|apr)/, 4],
+  [/^(mai|may)/, 5],
+  [/^(juin|jun)/, 6],
+  [/^(juil|jul)/, 7],
+  [/^(ao|aug)/, 8],
+  [/^sep/, 9],
+  [/^oct/, 10],
+  [/^nov/, 11],
+  [/^(de|dé)/, 12],
+];
+
+function utc(y: number, m: number, d: number): Date | null {
+  const date = new Date(Date.UTC(y, m - 1, d));
+  // 31/02 would roll over to March: refuse dates that do not round-trip.
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d ? date : null;
+}
+
+function month(word: string): number | null {
+  const w = word.toLowerCase().replace(/\./g, "");
+  return MONTHS.find(([re]) => re.test(w))?.[1] ?? null;
+}
+
+/** Accepts 2026-03-01, 01/03/2026, 1/3/26, "12 nov. 2026" or "Nov 12, 2026". Returns null when unclear. */
 export function parseDate(raw: string): Date | null {
   const s = raw.trim();
   let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if (m) return utc(+m[1], +m[2], +m[3]);
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
-  if (m) {
-    const y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
-    return new Date(Date.UTC(y, +m[2] - 1, +m[1]));
-  }
+  if (m) return utc(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+  m = s.match(/^(\d{1,2})(?:er)?\s+([a-zéû.]+)\s+(\d{4})$/i);
+  if (m && month(m[2])) return utc(+m[3], month(m[2])!, +m[1]);
+  m = s.match(/^([a-zéû.]+)\s+(\d{1,2}),?\s+(\d{4})$/i);
+  if (m && month(m[1])) return utc(+m[3], month(m[1])!, +m[2]);
   return null;
 }
 
@@ -102,6 +136,8 @@ export interface AppRow {
   kind: "job" | "spontaneous";
   status: Status;
   appliedAt: Date | null;
+  /** A date was written but could not be read: never replace it with today. */
+  dateUnreadable: boolean;
   sourceUrl: string;
   source: string;
   website: string;
@@ -121,6 +157,7 @@ export function toAppRows(rows: string[][], cols: Partial<Record<AppField, numbe
         kind: mapKind(get(r, "kind")),
         status: mapStatus(get(r, "status")),
         appliedAt: parseDate(get(r, "appliedAt")),
+        dateUnreadable: Boolean(get(r, "appliedAt")) && !parseDate(get(r, "appliedAt")),
         sourceUrl: /^https?:\/\//i.test(url) ? url : "",
         source: get(r, "source"),
         website: get(r, "website"),
