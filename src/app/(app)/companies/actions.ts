@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { attempt, type ActionResult } from "@/lib/action-result";
 import { requireUser } from "@/lib/auth/session";
-import { deleteCompany, setFollow, updateCompanyNotes, upsertCompany } from "@/lib/data/companies";
+import { deleteCompany, setCompanyWebsite, setFollow, updateCompanyNotes, upsertCompany } from "@/lib/data/companies";
 import { addManualContact, deleteContact, findCompanyContacts, verifyContactEmail } from "@/lib/outreach/contacts";
 import { deleteDraft, generateOutreachEmail, saveDraftToMailbox, updateDraft } from "@/lib/outreach/email";
 import { analyzeCompany } from "@/lib/outreach/intel";
@@ -174,4 +174,14 @@ export async function deleteDraftAction(id: string, companyId: string) {
   const user = await requireUser();
   await deleteDraft(user.id, uuid.parse(id));
   refresh(companyId);
+}
+
+export async function setWebsiteAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const id = uuid.parse(field(form, "companyId"));
+  return attempt(async () => {
+    await setCompanyWebsite(user.id, id, field(form, "website"));
+    refresh(id);
+    return "Site web enregistré.";
+  });
 }

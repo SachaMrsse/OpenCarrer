@@ -41,10 +41,10 @@ export default async function CompaniesPage({
         </ActionForm>
       </details>
       <div className="mb-4 flex gap-6 border-b border-border">
-        <Link href={{ query: { ...(q ? { q } : {}) } }} className={tab(!all)}>
+        <Link href={{ pathname: "/companies", query: q ? { q } : {} }} className={tab(!all)}>
           Suivies
         </Link>
-        <Link href={{ query: { view: "all", ...(q ? { q } : {}) } }} className={tab(all)}>
+        <Link href={{ pathname: "/companies", query: { view: "all", ...(q ? { q } : {}) } }} className={tab(all)}>
           Toutes
         </Link>
       </div>

@@ -1,5 +1,6 @@
 import "server-only";
 import { getAIPreference } from "@/lib/data/settings";
+import { claudeCliEnabled } from "./providers/claude-cli";
 import { resolveCredential } from "@/lib/integrations/credentials";
 import { getIntegration, hasCredentials } from "@/lib/integrations/registry";
 import type { AIProvider } from "./interfaces/provider";
@@ -17,7 +18,12 @@ export interface ResolvedAI {
 
 /** Returns the AI provider to use for this user, or null if none is configured. */
 export async function resolveAI(userId: string): Promise<ResolvedAI | null> {
-  const choice = await getAIPreference(userId);
+  let choice = await getAIPreference(userId);
+  // The local CLI is owner-only: a stored "claude-cli" for anyone else means "auto".
+  if (choice === "claude-cli") {
+    const cli = await resolveCredential(userId, getIntegration("claude-cli")!);
+    if (!cli.ownerAccess || !claudeCliEnabled()) choice = "auto";
+  }
   const candidates = choice === "auto" ? AI_ORDER : [choice];
   for (const id of candidates) {
     const def = getIntegration(id)!;

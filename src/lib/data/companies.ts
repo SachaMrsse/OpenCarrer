@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { normalizeDomain } from "@/lib/import/mapping";
 
@@ -38,6 +38,19 @@ export async function upsertCompany(userId: string, c: NewCompany) {
       return { company: existing, created: false };
     }
   }
+  // Same name, case-insensitive: reuse it (and give it the domain if it had none).
+  const [sameName] = await db
+    .select()
+    .from(companies)
+    .where(and(eq(companies.userId, userId), sql`lower(${companies.name}) = lower(${c.name.trim()})`))
+    .limit(1);
+  if (sameName && (!domain || !sameName.domain)) {
+    const patch: Partial<typeof companies.$inferInsert> = {};
+    if (domain && !sameName.domain) Object.assign(patch, { domain, website: `https://${domain}` });
+    if (c.follow && !sameName.isFavorite) patch.isFavorite = true;
+    if (Object.keys(patch).length) await db.update(companies).set(patch).where(eq(companies.id, sameName.id));
+    return { company: { ...sameName, ...patch }, created: false };
+  }
   const [company] = await db
     .insert(companies)
     .values({
@@ -53,6 +66,21 @@ export async function upsertCompany(userId: string, c: NewCompany) {
     })
     .returning();
   return { company, created: true };
+}
+
+/** Sets the website (and dedup domain). Refuses a domain another company already has. */
+export async function setCompanyWebsite(userId: string, id: string, website: string) {
+  const domain = normalizeDomain(website);
+  if (!domain) throw new Error("Site web invalide (ex. mistral.ai).");
+  const [other] = await db
+    .select({ id: companies.id, name: companies.name })
+    .from(companies)
+    .where(and(eq(companies.userId, userId), eq(companies.domain, domain)));
+  if (other && other.id !== id) throw new Error(`${domain} appartient déjà à ${other.name}.`);
+  await db
+    .update(companies)
+    .set({ domain, website: `https://${domain}` })
+    .where(and(eq(companies.userId, userId), eq(companies.id, id)));
 }
 
 export async function setFollow(userId: string, id: string, follow: boolean) {

@@ -123,6 +123,21 @@ export async function saveDraftToMailbox(userId: string, id: string) {
   await db.transaction(async (tx) => {
     let applicationId = draft.applicationId;
     if (!applicationId && draft.companyId) {
+      // One spontaneous application per company, however many drafts.
+      const [existing] = await tx
+        .select({ id: applications.id })
+        .from(applications)
+        .where(
+          and(
+            eq(applications.userId, userId),
+            eq(applications.companyId, draft.companyId),
+            eq(applications.kind, "spontaneous"),
+          ),
+        )
+        .limit(1);
+      applicationId = existing?.id ?? null;
+    }
+    if (!applicationId && draft.companyId) {
       const company = await getCompany(userId, draft.companyId);
       const [app] = await tx
         .insert(applications)

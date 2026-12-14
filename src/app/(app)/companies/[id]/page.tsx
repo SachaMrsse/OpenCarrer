@@ -18,6 +18,7 @@ import {
   findContactsAction,
   generateEmailAction,
   saveNotesAction,
+  setWebsiteAction,
 } from "../actions";
 
 function Block({ title, hint, children }: { title: string; hint?: React.ReactNode; children: React.ReactNode }) {
@@ -71,6 +72,19 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
         </div>
         <FollowButton id={company.id} following={company.isFavorite} withLabel />
       </div>
+      {!company.domain && (
+        <div className="mb-6 rounded-lg border border-warning/40 bg-warning/5 p-4">
+          <p className="mb-3 text-sm">Ajoute le site web : l&apos;analyse et la recherche de contacts en ont besoin.</p>
+          <ActionForm
+            action={setWebsiteAction}
+            hidden={hidden}
+            submit="Enregistrer le site"
+            className="flex items-end gap-3 space-y-0"
+          >
+            <Input name="website" placeholder="ex. mistral.ai" aria-label="Site web" className="max-w-xs" required />
+          </ActionForm>
+        </div>
+      )}
 
       <Block
         title="1. Pourquoi eux"

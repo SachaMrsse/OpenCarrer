@@ -11,7 +11,11 @@ export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 export async function extractPdfText(data: Buffer): Promise<string> {
   const pdf = await getDocumentProxy(new Uint8Array(data));
   const { text } = await extractText(pdf, { mergePages: true });
-  return text.replace(/[ \t]+/g, " ").trim();
+  // Postgres text rejects NUL characters, which some PDFs contain.
+  return text
+    .replace(/\u0000/g, "")
+    .replace(/[ \t]+/g, " ")
+    .trim();
 }
 
 /** Stores a PDF CV and its extracted text. The file itself is never modified. */
@@ -27,19 +31,24 @@ export async function addResume(userId: string, file: File) {
   }
   const storagePath = await saveFile(userId, data, "pdf");
   const existing = await listResumes(userId);
-  const [row] = await db
-    .insert(resumes)
-    .values({
-      userId,
-      label: file.name.replace(/\.pdf$/i, "").slice(0, 120),
-      fileName: file.name.slice(0, 200),
-      storagePath,
-      sizeBytes: data.length,
-      extractedText: text,
-      isDefault: existing.length === 0,
-    })
-    .returning();
-  return row;
+  try {
+    const [row] = await db
+      .insert(resumes)
+      .values({
+        userId,
+        label: file.name.replace(/\.pdf$/i, "").slice(0, 120),
+        fileName: file.name.slice(0, 200),
+        storagePath,
+        sizeBytes: data.length,
+        extractedText: text,
+        isDefault: existing.length === 0,
+      })
+      .returning();
+    return row;
+  } catch (err) {
+    await deleteStoredFile(storagePath); // no orphan file if the row could not be saved
+    throw err;
+  }
 }
 
 export function listResumes(userId: string) {

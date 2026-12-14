@@ -43,7 +43,7 @@ export default async function IntegrationsPage() {
           <select
             id="aiProvider"
             name="aiProvider"
-            defaultValue={aiPreference}
+            defaultValue={aiPreference === "claude-cli" && !cliVisible ? "auto" : aiPreference}
             className="block h-9 rounded-md border border-border bg-surface px-2 text-sm"
           >
             {aiOptions.map((o) => (
