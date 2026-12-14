@@ -1,0 +1,39 @@
+# Self-hosting: cp .env.example .env, fill BETTER_AUTH_SECRET and ENCRYPTION_KEY, then:
+#   docker compose up -d
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: careeros
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-careeros}
+      POSTGRES_DB: careeros
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U careeros"]
+      interval: 5s
+      retries: 10
+
+  migrate:
+    build: { context: ., target: builder }
+    command: ["pnpm", "db:migrate"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://careeros:${POSTGRES_PASSWORD:-careeros}@db:5432/careeros
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://careeros:${POSTGRES_PASSWORD:-careeros}@db:5432/careeros
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:
