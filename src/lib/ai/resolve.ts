@@ -22,7 +22,7 @@ export async function resolveAI(userId: string): Promise<ResolvedAI | null> {
   for (const id of candidates) {
     const def = getIntegration(id)!;
     const cred = await resolveCredential(userId, def);
-    if (!hasCredentials(def, cred)) continue;
+    if (cred.unreadable || !hasCredentials(def, cred, Boolean(cred.ownerAccess))) continue;
     return { provider: aiProviders[id], apiKey: cred.secret ?? "", model: cred.config.model || undefined };
   }
   return null;

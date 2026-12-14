@@ -29,9 +29,7 @@ export function createOpenAICompatibleProvider(opts: {
     },
 
     async chat(apiKey, req) {
-      const messages = req.system
-        ? [{ role: "system", content: req.system }, ...req.messages]
-        : req.messages;
+      const messages = req.system ? [{ role: "system", content: req.system }, ...req.messages] : req.messages;
       const res = await fetch(`${opts.baseUrl}/chat/completions`, {
         method: "POST",
         headers: headers(apiKey),

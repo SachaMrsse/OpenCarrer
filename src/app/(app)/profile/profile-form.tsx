@@ -14,7 +14,11 @@ const FIELDS: { name: string; label: string; placeholder?: string; type?: string
   { name: "professionalEmail", label: "Email professionnel", type: "email" },
   { name: "linkedinUrl", label: "LinkedIn", placeholder: "https://www.linkedin.com/in/..." },
   { name: "websiteUrl", label: "Site / portfolio", placeholder: "https://..." },
-  { name: "targetRoles", label: "Postes recherchés (séparés par des virgules)", placeholder: "Data Scientist, ML Engineer" },
+  {
+    name: "targetRoles",
+    label: "Postes recherchés (séparés par des virgules)",
+    placeholder: "Data Scientist, ML Engineer",
+  },
   { name: "targetSectors", label: "Secteurs ciblés (séparés par des virgules)", placeholder: "IA, Climat, Santé" },
   { name: "availability", label: "Disponibilité", placeholder: "Stage de 6 mois à partir de mars" },
 ];
@@ -26,7 +30,13 @@ export function ProfileForm({ values }: { values: Values }) {
       {FIELDS.map((f) => (
         <div key={f.name} className="space-y-1.5">
           <Label htmlFor={f.name}>{f.label}</Label>
-          <Input id={f.name} name={f.name} type={f.type ?? "text"} defaultValue={values[f.name] ?? ""} placeholder={f.placeholder} />
+          <Input
+            id={f.name}
+            name={f.name}
+            type={f.type ?? "text"}
+            defaultValue={values[f.name] ?? ""}
+            placeholder={f.placeholder}
+          />
         </div>
       ))}
       <div className="space-y-1.5">

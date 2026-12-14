@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
+import { signupOpen } from "@/lib/auth/owner";
 import { getSession } from "@/lib/auth/session";
 import { LoginForm } from "./login-form";
 
 export default async function LoginPage() {
   if (await getSession()) redirect("/");
-  const allowSignup = process.env.ALLOW_SIGNUP !== "false";
+  const allowSignup = await signupOpen();
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm">

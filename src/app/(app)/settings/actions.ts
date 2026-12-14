@@ -5,12 +5,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { setAIPreference, setHiddenWidgets, WIDGETS } from "@/lib/data/settings";
 import { createDraft } from "@/lib/email/imap";
-import {
-  deleteCredential,
-  resolveCredential,
-  saveCredential,
-  verifyIntegration,
-} from "@/lib/integrations/credentials";
+import { deleteCredential, resolveCredential, saveCredential, verifyIntegration } from "@/lib/integrations/credentials";
 import { getIntegration } from "@/lib/integrations/registry";
 
 export interface ActionResult {
@@ -88,6 +83,7 @@ export async function createTestDraftAction(): Promise<ActionResult> {
   const def = getIntegration("email")!;
   const cred = await resolveCredential(user.id, def);
   if (!cred.secret || !cred.config.user) return { ok: false, message: "Connecte d'abord ta boîte mail." };
+  // host/user come from the same source as the secret (see resolveCredential).
   try {
     const folder = await createDraft(
       { host: cred.config.host, port: Number(cred.config.port) || 993, user: cred.config.user, password: cred.secret },

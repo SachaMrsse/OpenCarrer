@@ -69,6 +69,9 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
       "Consomme les limites d'usage de ton abonnement Claude. Le CLI est lancé sans aucun outil : il ne peut ni lire tes fichiers ni exécuter de commandes.",
     available: true,
     async verify(cred) {
+      if (!cred.ownerAccess) {
+        return { status: "connection_error", message: "Réservé au propriétaire de l'instance." };
+      }
       if (!claudeCliEnabled()) {
         return {
           status: "connection_error",
@@ -77,7 +80,10 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
       }
       try {
         const text = await runClaudeCli(
-          { messages: [{ role: "user", content: "Réponds uniquement par le mot OK." }], model: cred.config.model || "haiku" },
+          {
+            messages: [{ role: "user", content: "Réponds uniquement par le mot OK." }],
+            model: cred.config.model || "haiku",
+          },
           90_000,
         );
         return { status: "connected", message: `Claude CLI répond (${text.trim().slice(0, 20)}).` };
@@ -113,8 +119,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
         };
       } catch (err) {
         const s = errorStatus(err);
-        if (s === 401 || s === 403)
-          return { status: "invalid_credentials", message: "Anthropic a refusé la clé." };
+        if (s === 401 || s === 403) return { status: "invalid_credentials", message: "Anthropic a refusé la clé." };
         return networkError(err, "Anthropic");
       }
     },
@@ -139,8 +144,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
         return { status: "connected", message: `Clé valide. ${models.length} modèles visibles.` };
       } catch (err) {
         const s = errorStatus(err);
-        if (s === 401 || s === 403)
-          return { status: "invalid_credentials", message: "OpenAI a refusé la clé." };
+        if (s === 401 || s === 403) return { status: "invalid_credentials", message: "OpenAI a refusé la clé." };
         return networkError(err, "OpenAI");
       }
     },
@@ -165,8 +169,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
         return { status: "connected", message: "Clé valide. Recherche de test réussie." };
       } catch (err) {
         const s = errorStatus(err);
-        if (s === 401 || s === 403)
-          return { status: "invalid_credentials", message: "Exa a refusé la clé." };
+        if (s === 401 || s === 403) return { status: "invalid_credentials", message: "Exa a refusé la clé." };
         return networkError(err, "Exa");
       }
     },
@@ -210,15 +213,29 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     name: "Email",
     category: "Email",
     requiresSecret: true,
-    description: "Ta boîte mail pour préparer des brouillons de candidature et repérer les réponses. Career OS n'envoie jamais rien.",
+    description:
+      "Ta boîte mail pour préparer des brouillons de candidature et repérer les réponses. Career OS n'envoie jamais rien.",
     capabilities: ["Brouillons", "Pièces jointes", "Détection des réponses"],
     secretLabel: "Mot de passe d'application",
     secretPlaceholder: "16 caractères, pas ton mot de passe habituel",
     envSecret: "EMAIL_APP_PASSWORD",
     fields: [
       { key: "user", label: "Adresse email", placeholder: "prenom.nom@gmail.com", envVar: "EMAIL_USER", type: "email" },
-      { key: "host", label: "Serveur IMAP", placeholder: "imap.gmail.com", envVar: "EMAIL_IMAP_HOST", defaultValue: "imap.gmail.com" },
-      { key: "port", label: "Port", placeholder: "993", envVar: "EMAIL_IMAP_PORT", defaultValue: "993", type: "number" },
+      {
+        key: "host",
+        label: "Serveur IMAP",
+        placeholder: "imap.gmail.com",
+        envVar: "EMAIL_IMAP_HOST",
+        defaultValue: "imap.gmail.com",
+      },
+      {
+        key: "port",
+        label: "Port",
+        placeholder: "993",
+        envVar: "EMAIL_IMAP_PORT",
+        defaultValue: "993",
+        type: "number",
+      },
     ],
     setup: [
       EMAIL_PRESETS.gmail.help,
@@ -245,7 +262,8 @@ export function getIntegration(id: string) {
 }
 
 /** True when the integration has what it needs to be tested or used. */
-export function hasCredentials(def: IntegrationDefinition, cred: ResolvedCredential): boolean {
-  if (!def.requiresSecret) return def.id === "claude-cli" ? claudeCliEnabled() : true;
+export function hasCredentials(def: IntegrationDefinition, cred: ResolvedCredential, isOwner: boolean): boolean {
+  // The local Claude CLI runs on the operator's subscription: owner only.
+  if (!def.requiresSecret) return def.id === "claude-cli" ? claudeCliEnabled() && isOwner : true;
   return Boolean(cred.secret);
 }

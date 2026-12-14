@@ -1,8 +1,10 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { db, schema } from "@/lib/db";
+import { signupOpen } from "./owner";
 
 export const auth = betterAuth({
   baseURL: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
@@ -19,8 +21,18 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 10,
-    // Self-hosted: close sign-ups once your own account exists.
-    disableSignUp: process.env.ALLOW_SIGNUP === "false",
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        // Self-hosted default: only the first account (the owner) can sign up.
+        before: async () => {
+          if (!(await signupOpen())) {
+            throw new APIError("FORBIDDEN", { message: "Les inscriptions sont fermées sur cette instance." });
+          }
+        },
+      },
+    },
   },
   telemetry: { enabled: false },
   plugins: [nextCookies()],

@@ -14,6 +14,15 @@ describe("detectColumns", () => {
     expect(m).toEqual({ firstName: 0, lastName: 1, email: 2, company: 3, title: 4, linkedinUrl: 5 });
   });
 
+  it("reads 'Contact Email' as the email and 'Company website' as the website", () => {
+    expect(detectColumns(["Contact Email", "Entreprise", "Company website"])).toEqual({
+      email: 0,
+      company: 1,
+      website: 2,
+    });
+    expect(detectColumns(["E-mail du contact"]).email).toBe(0);
+  });
+
   it("does not confuse 'Nom complet' with 'Nom'", () => {
     const m = detectColumns(["Nom complet", "Email"]);
     expect(m.fullName).toBe(0);

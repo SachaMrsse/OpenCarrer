@@ -1,17 +1,7 @@
 // Career OS domain tables. Every row belongs to one user (user_id), which keeps
 // the schema multi-user ready. Authorization is enforced in the server layer.
 import { sql } from "drizzle-orm";
-import {
-  boolean,
-  index,
-  jsonb,
-  pgEnum,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 const timestamps = {
@@ -67,8 +57,14 @@ export const profiles = pgTable("profiles", {
   professionalEmail: text("professional_email"),
   linkedinUrl: text("linkedin_url"),
   websiteUrl: text("website_url"),
-  targetRoles: text("target_roles").array().notNull().default(sql`'{}'::text[]`),
-  targetSectors: text("target_sectors").array().notNull().default(sql`'{}'::text[]`),
+  targetRoles: text("target_roles")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  targetSectors: text("target_sectors")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   availability: text("availability"),
   ...timestamps,
 });
@@ -79,8 +75,13 @@ export const userSettings = pgTable("user_settings", {
     .references(() => user.id, { onDelete: "cascade" }),
   locale: text("locale").notNull().default("fr"),
   // Dashboard widget ids the user chose to hide.
-  hiddenWidgets: text("hidden_widgets").array().notNull().default(sql`'{}'::text[]`),
-  preferences: jsonb("preferences").notNull().default(sql`'{}'::jsonb`),
+  hiddenWidgets: text("hidden_widgets")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  preferences: jsonb("preferences")
+    .notNull()
+    .default(sql`'{}'::jsonb`),
   ...timestamps,
 });
 
@@ -94,7 +95,9 @@ export const integrationCredentials = pgTable(
     provider: text("provider").notNull(),
     encryptedSecret: text("encrypted_secret"),
     secretHint: text("secret_hint"),
-    config: jsonb("config").notNull().default(sql`'{}'::jsonb`),
+    config: jsonb("config")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     status: integrationStatus("status").notNull().default("not_configured"),
     lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
     lastError: text("last_error"),
@@ -117,7 +120,10 @@ export const companies = pgTable(
     sizeRange: text("size_range"),
     location: text("location"),
     careersUrl: text("careers_url"),
-    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    tags: text("tags")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     isFavorite: boolean("is_favorite").notNull().default(false),
     isDemo: boolean("is_demo").notNull().default(false),
     ...timestamps,

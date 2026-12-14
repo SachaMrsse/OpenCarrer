@@ -20,8 +20,16 @@ export const EMAIL_PRESETS: Record<string, { host: string; port: number; help: s
     port: 993,
     help: "Gmail : active la validation en 2 étapes, puis crée un mot de passe d'application sur myaccount.google.com/apppasswords.",
   },
-  outlook: { host: "outlook.office365.com", port: 993, help: "Outlook : mot de passe d'application depuis account.microsoft.com > Sécurité." },
-  icloud: { host: "imap.mail.me.com", port: 993, help: "iCloud : mot de passe d'application depuis account.apple.com." },
+  outlook: {
+    host: "outlook.office365.com",
+    port: 993,
+    help: "Outlook : mot de passe d'application depuis account.microsoft.com > Sécurité.",
+  },
+  icloud: {
+    host: "imap.mail.me.com",
+    port: 993,
+    help: "iCloud : mot de passe d'application depuis account.apple.com.",
+  },
 };
 
 function client(conn: EmailConnection) {
@@ -55,7 +63,8 @@ export async function verifyEmail(conn: EmailConnection): Promise<VerifyResult> 
     if (e.authenticationFailed) {
       return {
         status: "invalid_credentials",
-        message: "Identifiants refusés. Avec Gmail, il faut un mot de passe d'application, pas ton mot de passe habituel.",
+        message:
+          "Identifiants refusés. Avec Gmail, il faut un mot de passe d'application, pas ton mot de passe habituel.",
       };
     }
     return { status: "connection_error", message: `Connexion IMAP impossible : ${e.message ?? String(err)}` };

@@ -14,6 +14,10 @@ describe("applicationPath", () => {
     expect(applicationPath(app({ status: "saved", reached: ["saved"] }))).toEqual([]);
   });
 
+  it("does not count an application withdrawn before sending", () => {
+    expect(applicationPath(app({ status: "withdrawn", reached: ["saved", "withdrawn"] }))).toEqual([]);
+  });
+
   it("routes an unanswered application to no_response", () => {
     expect(applicationPath(app({ status: "no_response", reached: ["applied", "no_response"] }))).toEqual([
       "applications",
@@ -34,9 +38,11 @@ describe("applicationPath", () => {
       "applications",
       "rejected_early",
     ]);
-    expect(
-      applicationPath(app({ status: "rejected", reached: ["applied", "interview", "rejected"] })),
-    ).toEqual(["applications", "interviews", "rejected_late"]);
+    expect(applicationPath(app({ status: "rejected", reached: ["applied", "interview", "rejected"] }))).toEqual([
+      "applications",
+      "interviews",
+      "rejected_late",
+    ]);
   });
 });
 

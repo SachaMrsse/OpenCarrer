@@ -3,10 +3,15 @@
 An open-source, self-hosted **career operating system**: track job applications, prospect companies for
 spontaneous applications, find the right people to contact, and get help from AI agents you control.
 
-> Status: Phase 1 (foundation). See [docs/roadmap.md](docs/roadmap.md).
+> Status: Phase 1 done, Phase 2 in progress. See [docs/roadmap.md](docs/roadmap.md).
 
 - **Your data, your keys, your server.** No central server, no mandatory account. Bring your own Anthropic,
   OpenAI, Exa and OpenClaw credentials; each one is optional.
+- **No API bill required.** Use your Claude subscription through the local Claude Code CLI, or API keys.
+- **Start from what you know.** Import your existing contacts from Excel/CSV; duplicates are detected and known
+  companies are excluded from discovery.
+- **Your mailbox, drafts only.** Connect any IMAP mailbox (Gmail, Outlook, iCloud) with an app password. Career OS
+  prepares drafts, you press send.
 - **Real numbers only.** The dashboard and its Sankey diagram come from your own application history.
 - **One agent = one action.** Each action is handled by a dedicated [OpenClaw](openclaw/README.md) agent.
   Nothing external (email, application, CV change) happens without your approval.
@@ -27,6 +32,7 @@ Or with Docker: `cp .env.example .env && docker compose up -d`. Details:
 
 - [Architecture](docs/architecture.md)
 - [Database](docs/database.md)
+- [Integrations: Claude CLI, email, Exa, OpenClaw](docs/integrations.md)
 - [OpenClaw agents](openclaw/README.md)
 - [Add an AI provider](docs/adding-an-ai-provider.md)
 - [Add an OpenClaw agent or skill](docs/adding-an-openclaw-skill.md)

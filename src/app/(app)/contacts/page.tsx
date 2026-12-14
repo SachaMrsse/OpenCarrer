@@ -51,7 +51,9 @@ export default async function ContactsPage({
           <thead className="border-b border-border text-xs text-muted-foreground">
             <tr>
               {["Nom", "Poste", "Entreprise", "Email", "", "Source"].map((h, i) => (
-                <th key={i} className="pb-2 pr-4 font-medium">{h}</th>
+                <th key={i} className="pb-2 pr-4 font-medium">
+                  {h}
+                </th>
               ))}
             </tr>
           </thead>

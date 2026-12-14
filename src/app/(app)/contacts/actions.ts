@@ -4,7 +4,14 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { classifyForUser, importContacts } from "@/lib/data/crm";
-import { detectColumns, IMPORT_FIELDS, toImportRows, type ColumnMapping, type ImportRow, type RowVerdict } from "@/lib/import/mapping";
+import {
+  detectColumns,
+  IMPORT_FIELDS,
+  toImportRows,
+  type ColumnMapping,
+  type ImportRow,
+  type RowVerdict,
+} from "@/lib/import/mapping";
 import { parseSpreadsheet } from "@/lib/import/parse";
 
 const fieldKeys = IMPORT_FIELDS.map((f) => f.key) as [string, ...string[]];

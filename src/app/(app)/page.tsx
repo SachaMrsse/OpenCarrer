@@ -4,7 +4,7 @@ import { DashboardFilters } from "@/components/dashboard/filters";
 import { Onboarding } from "@/components/dashboard/onboarding";
 import { StatRow } from "@/components/dashboard/stat-row";
 import { PageHeader } from "@/components/layout/page-header";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { requireUser } from "@/lib/auth/session";
 import { getOnboarding } from "@/lib/data/onboarding";
 import { loadApplications, PERIODS, type KindFilter, type PeriodKey } from "@/lib/data/dashboard";
@@ -55,7 +55,9 @@ export default async function DashboardPage({
             Données de démonstration affichées. Elles ne correspondent à aucune vraie candidature.
           </span>
           <form action={clearDemoAction}>
-            <Button size="sm" variant="ghost">Supprimer la démo</Button>
+            <SubmitButton size="sm" variant="ghost" pendingLabel="Suppression…">
+              Supprimer la démo
+            </SubmitButton>
           </form>
         </div>
       )}
@@ -74,10 +76,16 @@ export default async function DashboardPage({
               </div>
               {graph.nodes.length > 0 ? (
                 <FlowDiagram
+                  key={`${period}-${kind}`}
                   graph={graph}
                   period={period}
                   applications={apps.map(({ id, title, company, status, date, kind }) => ({
-                    id, title, company, status, date, kind,
+                    id,
+                    title,
+                    company,
+                    status,
+                    date,
+                    kind,
                   }))}
                 />
               ) : (
@@ -91,7 +99,12 @@ export default async function DashboardPage({
               <section>
                 <h2 className="mb-3 text-sm font-medium">Candidatures à finaliser</h2>
                 <List
-                  rows={toFinish.map((a) => ({ id: a.id, main: a.title, sub: a.company, meta: STATUS_LABELS[a.status] }))}
+                  rows={toFinish.map((a) => ({
+                    id: a.id,
+                    main: a.title,
+                    sub: a.company,
+                    meta: STATUS_LABELS[a.status],
+                  }))}
                   empty="Rien à finaliser."
                 />
               </section>
@@ -117,7 +130,13 @@ export default async function DashboardPage({
   );
 }
 
-function List({ rows, empty }: { rows: { id: string; main: string; sub: string | null; meta: string }[]; empty: string }) {
+function List({
+  rows,
+  empty,
+}: {
+  rows: { id: string; main: string; sub: string | null; meta: string }[];
+  empty: string;
+}) {
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
     <ul className="divide-y divide-border">
@@ -140,18 +159,21 @@ function EmptyState({ hasDemo }: { hasDemo: boolean }) {
       <div>
         <p className="text-sm font-medium">Aucune candidature sur cette période</p>
         <p className="mt-1 max-w-md text-sm text-muted-foreground">
-          Les statistiques et le diagramme se construisent uniquement à partir de tes vraies données.
-          L&apos;ajout de candidatures arrive en Phase 2. En attendant, tu peux charger un jeu de démonstration
-          clairement identifié pour voir le rendu.
+          Les statistiques et le diagramme se construisent uniquement à partir de tes vraies données. L&apos;ajout de
+          candidatures arrive en Phase 2. En attendant, tu peux charger un jeu de démonstration clairement identifié
+          pour voir le rendu.
         </p>
       </div>
       <div className="flex gap-2">
         {!hasDemo && (
           <form action={loadDemoAction}>
-            <Button variant="secondary">Charger des données de démonstration</Button>
+            <SubmitButton pendingLabel="Chargement…">Charger des données de démonstration</SubmitButton>
           </form>
         )}
-        <Link href="/settings" className="inline-flex h-9 items-center px-3 text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          href="/settings"
+          className="inline-flex h-9 items-center px-3 text-sm text-muted-foreground hover:text-foreground"
+        >
           Configurer les intégrations
         </Link>
       </div>

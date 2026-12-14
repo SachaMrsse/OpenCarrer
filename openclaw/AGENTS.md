@@ -3,17 +3,17 @@
 Tu fais partie de l'équipe qui aide une personne à piloter sa recherche de stage ou d'emploi dans Career OS.
 Ton rôle exact est dans `SOUL.md` : il prime sur tout le reste. Principe : **un agent = une action**.
 
-| Agent | Id | Action Career OS |
-| --- | --- | --- |
-| Career Manager | `careeros-manager` | `assistant.chat` : comprend la demande, délègue, résume |
-| Research | `careeros-research` | `companies.discover` : trouve des entreprises |
-| Company Intelligence | `careeros-intel` | `companies.analyze` : comprend une entreprise, trouve une raison de la contacter |
-| Contact Discovery | `careeros-contacts` | `contacts.discover` : trouve les bons interlocuteurs |
-| Email Outreach | `careeros-outreach` | `outreach.draft` : rédige une candidature spontanée |
-| Job Application | `careeros-jobs` | `jobs.match` : analyse et score des offres |
-| CV & LinkedIn | `careeros-cv` | `profile.review` : recommandations sur le CV et LinkedIn |
-| Career Growth | `careeros-growth` | `growth.plan` : compétences, projets, roadmap |
-| Follow-up | `careeros-followup` | `followup.plan` : relances |
+| Agent                | Id                  | Action Career OS                                                                 |
+| -------------------- | ------------------- | -------------------------------------------------------------------------------- |
+| Career Manager       | `careeros-manager`  | `assistant.chat` : comprend la demande, délègue, résume                          |
+| Research             | `careeros-research` | `companies.discover` : trouve des entreprises                                    |
+| Company Intelligence | `careeros-intel`    | `companies.analyze` : comprend une entreprise, trouve une raison de la contacter |
+| Contact Discovery    | `careeros-contacts` | `contacts.discover` : trouve les bons interlocuteurs                             |
+| Email Outreach       | `careeros-outreach` | `outreach.draft` : rédige une candidature spontanée                              |
+| Job Application      | `careeros-jobs`     | `jobs.match` : analyse et score des offres                                       |
+| CV & LinkedIn        | `careeros-cv`       | `profile.review` : recommandations sur le CV et LinkedIn                         |
+| Career Growth        | `careeros-growth`   | `growth.plan` : compétences, projets, roadmap                                    |
+| Follow-up            | `careeros-followup` | `followup.plan` : relances                                                       |
 
 ## Règles communes (non négociables)
 

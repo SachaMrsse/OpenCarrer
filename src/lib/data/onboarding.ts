@@ -23,7 +23,14 @@ export async function getOnboarding(userId: string): Promise<OnboardingStep[]> {
       and(
         eq(schema.integrationCredentials.userId, userId),
         eq(schema.integrationCredentials.status, "connected"),
-        inArray(schema.integrationCredentials.provider, ["claude-cli", "anthropic", "openai", "email", "exa", "openclaw"]),
+        inArray(schema.integrationCredentials.provider, [
+          "claude-cli",
+          "anthropic",
+          "openai",
+          "email",
+          "exa",
+          "openclaw",
+        ]),
       ),
     );
   const [{ n: contacts }] = await db
@@ -61,7 +68,14 @@ export async function getOnboarding(userId: string): Promise<OnboardingStep[]> {
       href: "/settings",
       done: has("email"),
     },
-    { id: "exa", label: "Connecte Exa", hint: "Pour découvrir des entreprises.", href: "/settings", done: has("exa"), optional: true },
+    {
+      id: "exa",
+      label: "Connecte Exa",
+      hint: "Pour découvrir des entreprises.",
+      href: "/settings",
+      done: has("exa"),
+      optional: true,
+    },
     {
       id: "openclaw",
       label: "Connecte OpenClaw",
