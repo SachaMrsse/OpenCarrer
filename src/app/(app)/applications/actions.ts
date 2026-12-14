@@ -21,6 +21,7 @@ const statusSchema = z.enum(STATUS_ORDER as [Status, ...Status[]]);
 
 function refresh() {
   for (const p of ["/", "/applications", "/spontaneous", "/companies"]) revalidatePath(p);
+  revalidatePath("/explore", "layout");
 }
 
 export async function setStatusAction(id: string, status: Status) {

@@ -22,13 +22,17 @@ export function ResumeList({ items }: { items: ResumeItem[] }) {
     <ul className="divide-y divide-border rounded-lg border border-border">
       {items.map((r) => (
         <li key={r.id} className="p-3">
-          <div className="flex items-center gap-3">
-            <FileText className="size-4 text-muted-foreground" />
-            <span className="text-sm font-medium">{r.label}</span>
-            <span className="text-xs text-muted-foreground">{r.sizeKb} Ko</span>
-            {r.isDefault && <Badge tone="primary">Joint aux brouillons</Badge>}
-            {r.chars === 0 && <Badge tone="warning">Texte illisible</Badge>}
-            <div className="ml-auto flex gap-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <FileText className="size-4 shrink-0 text-muted-foreground" />
+              <span className="truncate text-sm font-medium" title={r.label}>
+                {r.label}
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{r.sizeKb} Ko</span>
+              {r.isDefault && <Badge tone="primary">Par défaut</Badge>}
+              {r.chars === 0 && <Badge tone="warning">Texte illisible</Badge>}
+            </div>
+            <div className="flex shrink-0 gap-1">
               {!r.isDefault && (
                 <Button
                   size="sm"
@@ -36,7 +40,7 @@ export function ResumeList({ items }: { items: ResumeItem[] }) {
                   disabled={pending}
                   onClick={() => start(() => setDefaultResumeAction(r.id))}
                 >
-                  Utiliser par défaut
+                  Par défaut
                 </Button>
               )}
               <Button

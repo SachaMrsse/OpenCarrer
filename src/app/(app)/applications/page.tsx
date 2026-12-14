@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ActionForm } from "@/components/ui/action-form";
 import { EmptyState } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
+import { FileInput } from "@/components/ui/file-input";
 import { Tabs } from "@/components/ui/tabs";
 import { requireUser } from "@/lib/auth/session";
 import { listApplications } from "@/lib/data/applications";
@@ -74,14 +75,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
             Lien, Notes. Les lignes déjà présentes sont ignorées.
           </p>
           <ActionForm action={importApplicationsAction} submit="Importer" pendingLabel="Import…" className="mt-3">
-            <input
-              type="file"
-              name="file"
-              accept=".xlsx,.csv"
-              required
-              aria-label="Fichier de suivi"
-              className="block w-full text-xs file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-xs"
-            />
+            <FileInput name="file" accept=".xlsx,.csv" label="Choisir le fichier" required />
           </ActionForm>
         </details>
       </div>

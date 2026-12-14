@@ -6,6 +6,7 @@ import { listResumes } from "@/lib/data/resumes";
 import { db, schema } from "@/lib/db";
 import { uploadResumeAction } from "./actions";
 import { ProfileForm, type ProfileValues } from "./profile-form";
+import { FileInput } from "@/components/ui/file-input";
 import { ResumeList } from "./resume-list";
 
 export default async function ProfilePage() {
@@ -58,15 +59,9 @@ export default async function ProfilePage() {
             action={uploadResumeAction}
             submit="Ajouter le CV"
             pendingLabel="Lecture du PDF…"
-            className="flex items-end gap-3 space-y-0"
+            className="flex flex-wrap items-center justify-between gap-3 space-y-0"
           >
-            <input
-              type="file"
-              name="file"
-              accept="application/pdf"
-              aria-label="Fichier PDF du CV"
-              className="text-sm file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-sm"
-            />
+            <FileInput name="file" accept="application/pdf" label="Choisir un PDF" required />
           </ActionForm>
         </div>
       </section>

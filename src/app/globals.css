@@ -28,6 +28,20 @@
   --flow-success: #4fb286;
   --flow-danger: #e07a7a;
   --flow-warning: #e5a25a;
+
+  /* Career tracks: soft paper tones for folder cards (bg = card, ink = cover). */
+  --track-1-bg: #e9d3d3;
+  --track-1-ink: #c98a8a;
+  --track-2-bg: #cfd5c4;
+  --track-2-ink: #8f9c78;
+  --track-3-bg: #f1e3ae;
+  --track-3-ink: #e1c55a;
+  --track-4-bg: #c7d3e3;
+  --track-4-ink: #7f9cc4;
+  --track-5-bg: #d9cbe6;
+  --track-5-ink: #a585c7;
+  --track-6-bg: #c4dfdf;
+  --track-6-ink: #6fb0b0;
 }
 
 .dark {
@@ -51,6 +65,19 @@
   --flow-success: #7ee0a8;
   --flow-danger: #ef8f7a;
   --flow-warning: #f2b45c;
+
+  --track-1-bg: #2d2224;
+  --track-1-ink: #6e4646;
+  --track-2-bg: #252a20;
+  --track-2-ink: #56633f;
+  --track-3-bg: #2d2a1c;
+  --track-3-ink: #7a6a2a;
+  --track-4-bg: #1f2530;
+  --track-4-ink: #43597d;
+  --track-5-bg: #29222f;
+  --track-5-ink: #5f4a78;
+  --track-6-bg: #1d2a2a;
+  --track-6-ink: #3d6b6b;
 }
 
 @theme inline {
@@ -80,4 +107,32 @@ body {
 
 * {
   border-color: var(--border);
+}
+
+/* Small mono uppercase label above a title ("CHOISIS TON PARCOURS"). */
+@utility eyebrow {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@utility animate-marquee {
+  animation: marquee 60s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
 }

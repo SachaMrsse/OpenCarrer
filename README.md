@@ -16,6 +16,8 @@ spontaneous applications, find the right people to contact, and get help from AI
   from a compact profile you fill once, instead of resending your whole CV and history on every request.
 - **Your mailbox, drafts only.** Outlook / Microsoft 365 with "Sign in with Microsoft", or Gmail, iCloud and any
   IMAP mailbox with an app password. Ross prepares drafts with your CV attached, you press send.
+- **An explorer for your job search.** Each target role becomes a track: published offers (Exa), companies that
+  hire that profile and people to write to, with a weekly brief of the offers you kept.
 - **Real numbers only.** The dashboard and its Sankey diagram come from your own application history.
 - **One agent = one action.** Each action is handled by a dedicated [OpenClaw](openclaw/README.md) agent.
   Nothing external (email, application, CV change) happens without your approval.
