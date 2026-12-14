@@ -125,6 +125,8 @@ export async function listContacts(userId: string, q?: string) {
       emailStatus: contacts.emailStatus,
       linkedinUrl: contacts.linkedinUrl,
       source: contacts.source,
+      confidence: contacts.confidence,
+      companyId: contacts.companyId,
       company: companies.name,
       isDemo: contacts.isDemo,
     })
@@ -147,7 +149,7 @@ export async function listContacts(userId: string, q?: string) {
     .limit(500);
 }
 
-export async function listCompanies(userId: string, q?: string) {
+export async function listCompanies(userId: string, q?: string, followedOnly = false) {
   const term = q?.trim() ? `%${q.trim()}%` : null;
   const contactCount = db
     .select({ companyId: contacts.companyId, n: count().as("contact_n") })
@@ -169,6 +171,8 @@ export async function listCompanies(userId: string, q?: string) {
       sector: companies.sector,
       location: companies.location,
       isDemo: companies.isDemo,
+      isFavorite: companies.isFavorite,
+      source: companies.source,
       contacts: sql<number>`coalesce(${contactCount.n}, 0)`.mapWith(Number),
       applications: sql<number>`coalesce(${appCount.n}, 0)`.mapWith(Number),
     })
@@ -178,6 +182,7 @@ export async function listCompanies(userId: string, q?: string) {
     .where(
       and(
         eq(companies.userId, userId),
+        followedOnly ? eq(companies.isFavorite, true) : undefined,
         term
           ? or(ilike(companies.name, term), ilike(companies.domain, term), ilike(companies.sector, term))
           : undefined,

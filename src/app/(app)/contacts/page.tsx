@@ -74,10 +74,23 @@ export default async function ContactsPage({
                   )}
                 </td>
                 <td className="py-2.5 pr-4 text-muted-foreground">{c.title ?? "—"}</td>
-                <td className="py-2.5 pr-4">{c.company ?? "—"}</td>
+                <td className="py-2.5 pr-4">
+                  {c.companyId ? (
+                    <Link href={`/companies/${c.companyId}`} className="hover:underline">
+                      {c.company}
+                    </Link>
+                  ) : (
+                    "—"
+                  )}
+                </td>
                 <td className="py-2.5 pr-4 text-muted-foreground">{c.email ?? "—"}</td>
                 <td className="py-2.5 pr-4">
-                  <EmailStatus status={c.emailStatus} />
+                  <span className="whitespace-nowrap">
+                    <EmailStatus status={c.emailStatus} />
+                    {c.confidence != null && (
+                      <span className="ml-1.5 text-xs text-muted-foreground">{c.confidence}%</span>
+                    )}
+                  </span>
                 </td>
                 <td className="py-2.5 text-xs text-muted-foreground">{c.isDemo ? "Démo" : (c.source ?? "—")}</td>
               </tr>

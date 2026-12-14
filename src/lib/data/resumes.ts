@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { extractText, getDocumentProxy } from "unpdf";
 import { db, schema } from "@/lib/db";
 import { deleteStoredFile, saveFile } from "@/lib/storage";
+import { resumeLanguage } from "./resume-language";
 
 const { resumes } = schema;
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
@@ -66,4 +67,10 @@ export async function deleteResume(userId: string, id: string) {
     .where(and(eq(resumes.userId, userId), eq(resumes.id, id)))
     .returning();
   if (row) await deleteStoredFile(row.storagePath);
+}
+
+/** The CV in the email's language if there is one, else the default CV. */
+export async function pickResume(userId: string, language: "fr" | "en") {
+  const all = await listResumes(userId);
+  return all.find((r) => resumeLanguage(r.fileName) === language) ?? all.find((r) => r.isDefault) ?? all[0] ?? null;
 }

@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { resolveAI } from "@/lib/ai/resolve";
 import { getCompany } from "@/lib/data/companies";
-import { getDefaultResume } from "@/lib/data/resumes";
+import { getDefaultResume, pickResume } from "@/lib/data/resumes";
 import { db, schema } from "@/lib/db";
 import { createDraft } from "@/lib/email/imap";
 import { MissingIntegrationError, requireCredential } from "@/lib/integrations/credentials";
@@ -26,7 +26,7 @@ export async function generateOutreachEmail(
   const [[profile], [me], resume] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.userId, userId)),
     db.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, userId)),
-    getDefaultResume(userId),
+    pickResume(userId, language),
   ]);
   const [contact] = contactId
     ? await db

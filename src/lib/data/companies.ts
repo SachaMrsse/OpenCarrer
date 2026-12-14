@@ -96,3 +96,41 @@ export function companyDrafts(userId: string, companyId: string) {
     .where(and(eq(emailDrafts.userId, userId), eq(emailDrafts.companyId, companyId)))
     .orderBy(desc(emailDrafts.createdAt));
 }
+
+/** One line per followed company: how far the spontaneous application has gone. */
+export async function spontaneousPipeline(userId: string) {
+  const followed = await db
+    .select({ id: companies.id, name: companies.name, domain: companies.domain, intel: companies.intelUpdatedAt })
+    .from(companies)
+    .where(and(eq(companies.userId, userId), eq(companies.isFavorite, true)))
+    .orderBy(desc(companies.updatedAt));
+  if (followed.length === 0) return [];
+  const [cs, ds, as] = await Promise.all([
+    db
+      .select({ companyId: contacts.companyId, email: contacts.email, status: contacts.emailStatus })
+      .from(contacts)
+      .where(eq(contacts.userId, userId)),
+    db
+      .select({ companyId: emailDrafts.companyId, status: emailDrafts.status })
+      .from(emailDrafts)
+      .where(eq(emailDrafts.userId, userId)),
+    db
+      .select({ companyId: applications.companyId, status: applications.status, updatedAt: applications.updatedAt })
+      .from(applications)
+      .where(and(eq(applications.userId, userId), eq(applications.kind, "spontaneous")))
+      .orderBy(desc(applications.updatedAt)),
+  ]);
+  return followed.map((c) => {
+    const mine = cs.filter((x) => x.companyId === c.id && x.email);
+    const drafts = ds.filter((x) => x.companyId === c.id);
+    return {
+      ...c,
+      analyzed: Boolean(c.intel),
+      emails: mine.length,
+      verified: mine.filter((x) => x.status === "verified").length,
+      drafts: drafts.length,
+      inMailbox: drafts.some((d) => d.status === "in_mailbox"),
+      applicationStatus: as.find((a) => a.companyId === c.id)?.status ?? null,
+    };
+  });
+}

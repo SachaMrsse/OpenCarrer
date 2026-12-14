@@ -27,7 +27,7 @@ export const NAV: NavItem[] = [
     href: "/applications",
     label: "Candidatures",
     icon: Briefcase,
-    phase: 2,
+    phase: 1,
     purpose: "Toutes les candidatures issues d'offres publiées.",
     upcoming: [
       "Ajout et édition des candidatures",
@@ -40,7 +40,7 @@ export const NAV: NavItem[] = [
     href: "/spontaneous",
     label: "Spontanées",
     icon: Send,
-    phase: 3,
+    phase: 1,
     purpose: "Prospection : trouver les entreprises et les bonnes personnes à contacter.",
     upcoming: [
       "Recherche d'entreprises via Exa",
