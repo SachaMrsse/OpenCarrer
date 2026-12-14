@@ -1,0 +1,210 @@
+// Career OS domain tables. Every row belongs to one user (user_id), which keeps
+// the schema multi-user ready. Authorization is enforced in the server layer.
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  index,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { user } from "./auth";
+
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+};
+
+const owner = () =>
+  text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" });
+
+export const applicationStatus = pgEnum("application_status", [
+  "discovered",
+  "saved",
+  "to_apply",
+  "preparing",
+  "applied",
+  "screening",
+  "interview",
+  "technical_interview",
+  "final_interview",
+  "team_matching",
+  "offer",
+  "accepted",
+  "declined",
+  "rejected",
+  "withdrawn",
+  "no_response",
+]);
+
+// "job" = applied to a published offer; "spontaneous" = unsolicited outreach.
+export const applicationKind = pgEnum("application_kind", ["job", "spontaneous"]);
+
+export const integrationStatus = pgEnum("integration_status", [
+  "not_configured",
+  "connected",
+  "connection_error",
+  "invalid_credentials",
+  "requires_authorization",
+]);
+
+export const profiles = pgTable("profiles", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  headline: text("headline"),
+  summary: text("summary"),
+  location: text("location"),
+  professionalEmail: text("professional_email"),
+  linkedinUrl: text("linkedin_url"),
+  websiteUrl: text("website_url"),
+  targetRoles: text("target_roles").array().notNull().default(sql`'{}'::text[]`),
+  targetSectors: text("target_sectors").array().notNull().default(sql`'{}'::text[]`),
+  availability: text("availability"),
+  ...timestamps,
+});
+
+export const userSettings = pgTable("user_settings", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  locale: text("locale").notNull().default("fr"),
+  // Dashboard widget ids the user chose to hide.
+  hiddenWidgets: text("hidden_widgets").array().notNull().default(sql`'{}'::text[]`),
+  preferences: jsonb("preferences").notNull().default(sql`'{}'::jsonb`),
+  ...timestamps,
+});
+
+// One row per user and provider. Secrets are AES-256-GCM encrypted; only the
+// last 4 characters are kept in clear for display.
+export const integrationCredentials = pgTable(
+  "integration_credentials",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: owner(),
+    provider: text("provider").notNull(),
+    encryptedSecret: text("encrypted_secret"),
+    secretHint: text("secret_hint"),
+    config: jsonb("config").notNull().default(sql`'{}'::jsonb`),
+    status: integrationStatus("status").notNull().default("not_configured"),
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("integration_credentials_user_provider_idx").on(t.userId, t.provider)],
+);
+
+export const companies = pgTable(
+  "companies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: owner(),
+    name: text("name").notNull(),
+    // Normalized domain (e.g. "mistral.ai") used to prevent duplicates.
+    domain: text("domain"),
+    website: text("website"),
+    description: text("description"),
+    sector: text("sector"),
+    sizeRange: text("size_range"),
+    location: text("location"),
+    careersUrl: text("careers_url"),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    isFavorite: boolean("is_favorite").notNull().default(false),
+    isDemo: boolean("is_demo").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("companies_user_domain_idx")
+      .on(t.userId, t.domain)
+      .where(sql`${t.domain} is not null`),
+    index("companies_user_name_idx").on(t.userId, t.name),
+  ],
+);
+
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: owner(),
+    companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
+    fullName: text("full_name").notNull(),
+    title: text("title"),
+    linkedinUrl: text("linkedin_url"),
+    email: text("email"),
+    // unknown = still to find, guessed = pattern-based, verified = confirmed by a check.
+    emailStatus: text("email_status").notNull().default("unknown"),
+    source: text("source"),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    isDemo: boolean("is_demo").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index("contacts_user_company_idx").on(t.userId, t.companyId)],
+);
+
+export const applications = pgTable(
+  "applications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: owner(),
+    companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
+    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+    kind: applicationKind("kind").notNull().default("job"),
+    title: text("title").notNull(),
+    status: applicationStatus("status").notNull().default("discovered"),
+    source: text("source"),
+    sourceUrl: text("source_url"),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+    notes: text("notes"),
+    isDemo: boolean("is_demo").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    index("applications_user_status_idx").on(t.userId, t.status),
+    index("applications_user_applied_idx").on(t.userId, t.appliedAt),
+  ],
+);
+
+// Append-only history of status changes. Powers the Sankey diagram: it shows
+// every stage an application went through, not only its current status.
+export const applicationEvents = pgTable(
+  "application_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: owner(),
+    applicationId: uuid("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    fromStatus: applicationStatus("from_status"),
+    toStatus: applicationStatus("to_status").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+    note: text("note"),
+  },
+  (t) => [index("application_events_app_idx").on(t.applicationId, t.occurredAt)],
+);
+
+// Audit trail of what agents were asked to do and what happened.
+export const agentRuns = pgTable(
+  "agent_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: owner(),
+    action: text("action").notNull(),
+    agentId: text("agent_id").notNull(),
+    status: text("status").notNull().default("pending"),
+    input: jsonb("input"),
+    output: jsonb("output"),
+    error: text("error"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("agent_runs_user_idx").on(t.userId, t.startedAt)],
+);
