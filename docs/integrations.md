@@ -5,8 +5,11 @@ Statuses: Connecté, Non configuré, Non testé, Erreur de connexion, Identifian
 
 ## AI: which one is used?
 
-"IA utilisée par Career OS" picks the provider. **Automatique** tries, in order: Claude subscription (CLI),
-Anthropic API key, OpenAI API key.
+"IA utilisée par Career OS" picks the provider. **Automatique** tries, in order: Claude subscription (CLI, owner
+only, when enabled), Anthropic API key, OpenAI API key.
+
+**Open-source default: API keys only.** The Claude CLI option is off (`CLAUDE_CLI_ENABLED=false`), hidden in the
+UI, and forced off in Docker.
 
 ### Claude subscription (Claude Code CLI)
 
@@ -15,7 +18,8 @@ The prompt goes through stdin; no shell is involved.
 
 1. Install Claude Code and log in once: `claude`, then `/login`.
 2. In `.env.local`: `CLAUDE_CLI_ENABLED=true` (optional `CLAUDE_CLI_PATH`).
-3. Restart Career OS, then "Enregistrer et tester".
+3. Restart Career OS. The card shows "Connecté" automatically (`claude --version`, no tokens used); only the
+   instance owner (first account) can use it.
 
 The binary path is a server setting on purpose: it cannot be changed from the UI, so a logged-in user can never
 make the server run another program. Not available in Docker (no logged-in CLI in the container). Usage counts
@@ -49,9 +53,29 @@ incomplete rows. Companies are created on the way and matched by domain, then by
 (gmail.com, outlook.fr...) are never used as company domains. Imported emails are marked "Fourni par toi", not
 "Vérifié". Domains already in your CRM are passed to search providers as `excludeDomains`.
 
+## Hunter
+
+Finds public professional emails per company domain: HR / talent acquisition first, then founders and
+executives when the company has few HR contacts. Each contact keeps its Hunter confidence score and the public
+pages the address was seen on. Statuses: "Trouvé, non vérifié", "Supposé" (pattern-based), "Vérifié" (only after
+Hunter's verifier says valid), "Invalide". Costs: account check free, domain search 1 credit, verification 0.5.
+Key: hunter.io/api-keys, then `HUNTER_API_KEY` or Paramètres.
+
 ## Exa
 
-Search provider for company and people discovery. The connection test runs one real search.
+Search provider for company discovery (category `company`, known domains excluded), job offer search, and
+reading a company's site (`/contents` with a summary) to find a real reason to reach out. The connection test runs
+one real search.
+
+## Spontaneous application flow
+
+Spontanées > Découvrir (Exa) > Suivre > company page: 1. analyse (Exa) 2. contacts (Hunter, or added by hand) 3. "Générer l'email personnalisé": the AI gets the profile, the CV text and the company brief; web content is fenced
+as untrusted data and the prompt forbids inventing facts 4. "Créer le brouillon dans ma boîte": IMAP draft with the CV
+in the email's language attached (file name containing `-fr` / `-en`, else the default CV) and a spontaneous
+application in "En préparation". You send from your mail app, then set the status to "Envoyée".
+
+CVs are stored on the server disk (`./storage`, git-ignored, or the `uploads` Docker volume). Back it up with the
+database.
 
 ## OpenClaw
 

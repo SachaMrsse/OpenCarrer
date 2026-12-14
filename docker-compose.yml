@@ -30,6 +30,11 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgres://careeros:${POSTGRES_PASSWORD:-careeros}@db:5432/careeros
+      STORAGE_DIR: /app/storage
+      # The local Claude CLI cannot run inside the container: use API keys.
+      CLAUDE_CLI_ENABLED: "false"
+    volumes:
+      - uploads:/app/storage
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
@@ -37,3 +42,4 @@ services:
 
 volumes:
   pgdata:
+  uploads:

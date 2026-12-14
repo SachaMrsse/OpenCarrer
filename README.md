@@ -3,11 +3,13 @@
 An open-source, self-hosted **career operating system**: track job applications, prospect companies for
 spontaneous applications, find the right people to contact, and get help from AI agents you control.
 
-> Status: Phase 1 done, Phase 2 in progress. See [docs/roadmap.md](docs/roadmap.md).
+> Status: tracking, contacts, spontaneous outreach and job search work. Growth and the assistant are next. See [docs/roadmap.md](docs/roadmap.md).
 
 - **Your data, your keys, your server.** No central server, no mandatory account. Bring your own Anthropic,
   OpenAI, Exa and OpenClaw credentials; each one is optional.
 - **No API bill required.** Use your Claude subscription through the local Claude Code CLI, or API keys.
+- **Spontaneous applications that work.** Discover companies (Exa), find recruiters' emails (Hunter), get an email
+  written from your real CV, and a ready draft in your mailbox with the CV attached.
 - **Start from what you know.** Import your existing contacts from Excel/CSV; duplicates are detected and known
   companies are excluded from discovery.
 - **Your mailbox, drafts only.** Connect any IMAP mailbox (Gmail, Outlook, iCloud) with an app password. Career OS
