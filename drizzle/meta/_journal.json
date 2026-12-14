@@ -15,6 +15,13 @@
       "when": 1797232404838,
       "tag": "0001_contacts_import",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797233895503,
+      "tag": "0002_outreach",
+      "breakpoints": true
     }
   ]
 }

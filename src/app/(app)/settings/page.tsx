@@ -2,6 +2,8 @@ import { IntegrationCard } from "@/components/settings/integration-card";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
 import { getAIPreference } from "@/lib/data/settings";
+import { claudeCliEnabled } from "@/lib/ai/providers/claude-cli";
+import { getOwnerId } from "@/lib/auth/owner";
 import { getIntegrationView } from "@/lib/integrations/credentials";
 import { INTEGRATIONS } from "@/lib/integrations/registry";
 import { setAIPreferenceAction } from "./actions";
@@ -15,8 +17,15 @@ const AI_OPTIONS = [
 
 export default async function IntegrationsPage() {
   const user = await requireUser();
+  // The local Claude subscription is a self-hosting convenience for the owner.
+  // Everyone else (and every open-source install by default) uses API keys.
+  const cliVisible = claudeCliEnabled() && (await getOwnerId()) === user.id;
+  const integrations = INTEGRATIONS.filter((d) => !d.ownerOnly || cliVisible);
+  const aiOptions = AI_OPTIONS.filter((o) => o.value !== "claude-cli" || cliVisible).map((o) =>
+    o.value === "auto" && !cliVisible ? { ...o, label: "Automatique (première clé API configurée)" } : o,
+  );
   const [views, aiPreference] = await Promise.all([
-    Promise.all(INTEGRATIONS.map((def) => getIntegrationView(user.id, def))),
+    Promise.all(integrations.map((def) => getIntegrationView(user.id, def))),
     getAIPreference(user.id),
   ]);
 
@@ -37,7 +46,7 @@ export default async function IntegrationsPage() {
             defaultValue={aiPreference}
             className="block h-9 rounded-md border border-border bg-surface px-2 text-sm"
           >
-            {AI_OPTIONS.map((o) => (
+            {aiOptions.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
@@ -48,7 +57,7 @@ export default async function IntegrationsPage() {
           Enregistrer
         </Button>
       </form>
-      {INTEGRATIONS.map((def, i) => (
+      {integrations.map((def, i) => (
         <IntegrationCard
           key={def.id}
           id={def.id}

@@ -13,6 +13,24 @@ function binary() {
   return process.env.CLAUDE_CLI_PATH || "claude";
 }
 
+let detected: { at: number; version: string | null } | null = null;
+
+/**
+ * Cheap local check (claude --version, no tokens used) so the owner's Claude
+ * subscription shows as connected without a manual test. Cached 10 minutes.
+ */
+export function detectClaudeCli(): Promise<string | null> {
+  if (!claudeCliEnabled()) return Promise.resolve(null);
+  if (detected && Date.now() - detected.at < 600_000) return Promise.resolve(detected.version);
+  return new Promise((resolve) => {
+    execFile(/* turbopackIgnore: true */ binary(), ["--version"], { timeout: 5_000 }, (err, stdout) => {
+      const version = err ? null : stdout.trim().split("\n")[0] || "claude";
+      detected = { at: Date.now(), version };
+      resolve(version);
+    });
+  });
+}
+
 interface CliJson {
   result?: string;
   is_error?: boolean;

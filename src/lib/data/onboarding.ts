@@ -1,5 +1,6 @@
 import "server-only";
 import { and, count, eq, inArray } from "drizzle-orm";
+import { resolveAI } from "@/lib/ai/resolve";
 import { db, schema } from "@/lib/db";
 
 export interface OnboardingStep {
@@ -29,6 +30,7 @@ export async function getOnboarding(userId: string): Promise<OnboardingStep[]> {
           "openai",
           "email",
           "exa",
+          "hunter",
           "openclaw",
         ]),
       ),
@@ -38,6 +40,8 @@ export async function getOnboarding(userId: string): Promise<OnboardingStep[]> {
     .from(schema.contacts)
     .where(and(eq(schema.contacts.userId, userId), eq(schema.contacts.isDemo, false)));
   const has = (p: string) => connected.some((c) => c.provider === p);
+  const [{ n: cvs }] = await db.select({ n: count() }).from(schema.resumes).where(eq(schema.resumes.userId, userId));
+  const ai = await resolveAI(userId);
 
   return [
     {
@@ -50,9 +54,16 @@ export async function getOnboarding(userId: string): Promise<OnboardingStep[]> {
     {
       id: "ai",
       label: "Connecte une IA",
-      hint: "Ton abonnement Claude (gratuit en plus) ou une clé API.",
+      hint: "Pour personnaliser les emails : une clé API Claude ou OpenAI.",
       href: "/settings",
-      done: has("claude-cli") || has("anthropic") || has("openai"),
+      done: ai !== null,
+    },
+    {
+      id: "cv",
+      label: "Ajoute ton CV",
+      hint: "Joint aux brouillons et lu par l'IA, qui n'invente rien d'autre.",
+      href: "/profile#cv",
+      done: cvs > 0,
     },
     {
       id: "contacts",
@@ -71,9 +82,17 @@ export async function getOnboarding(userId: string): Promise<OnboardingStep[]> {
     {
       id: "exa",
       label: "Connecte Exa",
-      hint: "Pour découvrir des entreprises.",
+      hint: "Pour découvrir des entreprises et des offres.",
       href: "/settings",
       done: has("exa"),
+      optional: true,
+    },
+    {
+      id: "hunter",
+      label: "Connecte Hunter",
+      hint: "Pour trouver les emails des recruteurs.",
+      href: "/settings",
+      done: has("hunter"),
       optional: true,
     },
     {

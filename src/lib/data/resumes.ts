@@ -1,0 +1,69 @@
+import "server-only";
+import { and, desc, eq } from "drizzle-orm";
+import { extractText, getDocumentProxy } from "unpdf";
+import { db, schema } from "@/lib/db";
+import { deleteStoredFile, saveFile } from "@/lib/storage";
+
+const { resumes } = schema;
+export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
+
+export async function extractPdfText(data: Buffer): Promise<string> {
+  const pdf = await getDocumentProxy(new Uint8Array(data));
+  const { text } = await extractText(pdf, { mergePages: true });
+  return text.replace(/[ \t]+/g, " ").trim();
+}
+
+/** Stores a PDF CV and its extracted text. The file itself is never modified. */
+export async function addResume(userId: string, file: File) {
+  if (file.size > MAX_RESUME_BYTES) throw new Error("Le CV dépasse 5 Mo.");
+  const data = Buffer.from(await file.arrayBuffer());
+  if (data.subarray(0, 5).toString("latin1") !== "%PDF-") throw new Error("Le fichier n'est pas un PDF.");
+  let text: string | null = null;
+  try {
+    text = await extractPdfText(data);
+  } catch {
+    text = null;
+  }
+  const storagePath = await saveFile(userId, data, "pdf");
+  const existing = await listResumes(userId);
+  const [row] = await db
+    .insert(resumes)
+    .values({
+      userId,
+      label: file.name.replace(/\.pdf$/i, "").slice(0, 120),
+      fileName: file.name.slice(0, 200),
+      storagePath,
+      sizeBytes: data.length,
+      extractedText: text,
+      isDefault: existing.length === 0,
+    })
+    .returning();
+  return row;
+}
+
+export function listResumes(userId: string) {
+  return db.select().from(resumes).where(eq(resumes.userId, userId)).orderBy(desc(resumes.createdAt));
+}
+
+export async function getDefaultResume(userId: string) {
+  const all = await listResumes(userId);
+  return all.find((r) => r.isDefault) ?? all[0] ?? null;
+}
+
+export async function setDefaultResume(userId: string, id: string) {
+  await db.transaction(async (tx) => {
+    await tx.update(resumes).set({ isDefault: false }).where(eq(resumes.userId, userId));
+    await tx
+      .update(resumes)
+      .set({ isDefault: true })
+      .where(and(eq(resumes.userId, userId), eq(resumes.id, id)));
+  });
+}
+
+export async function deleteResume(userId: string, id: string) {
+  const [row] = await db
+    .delete(resumes)
+    .where(and(eq(resumes.userId, userId), eq(resumes.id, id)))
+    .returning();
+  if (row) await deleteStoredFile(row.storagePath);
+}

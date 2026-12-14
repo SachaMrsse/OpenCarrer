@@ -1,7 +1,18 @@
 // Career OS domain tables. Every row belongs to one user (user_id), which keeps
 // the schema multi-user ready. Authorization is enforced in the server layer.
 import { sql } from "drizzle-orm";
-import { boolean, index, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 const timestamps = {
@@ -54,6 +65,12 @@ export const profiles = pgTable("profiles", {
   headline: text("headline"),
   summary: text("summary"),
   location: text("location"),
+  // Places where the user wants to work (several allowed).
+  targetLocations: text("target_locations")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  phone: text("phone"),
   professionalEmail: text("professional_email"),
   linkedinUrl: text("linkedin_url"),
   websiteUrl: text("website_url"),
@@ -66,8 +83,34 @@ export const profiles = pgTable("profiles", {
     .notNull()
     .default(sql`'{}'::text[]`),
   availability: text("availability"),
+  skills: text("skills")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  languages: text("languages")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   ...timestamps,
 });
+
+// Uploaded CVs. The file lives on disk (STORAGE_DIR), never in git or the DB;
+// the extracted text feeds the AI. The original is never modified.
+export const resumes = pgTable(
+  "resumes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: owner(),
+    label: text("label").notNull(),
+    fileName: text("file_name").notNull(),
+    storagePath: text("storage_path").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    extractedText: text("extracted_text"),
+    isDefault: boolean("is_default").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [index("resumes_user_idx").on(t.userId)],
+);
 
 export const userSettings = pgTable("user_settings", {
   userId: text("user_id")
@@ -120,6 +163,12 @@ export const companies = pgTable(
     sizeRange: text("size_range"),
     location: text("location"),
     careersUrl: text("careers_url"),
+    // What the company does and why it matters, extracted from its site (Exa).
+    intel: text("intel"),
+    intelUpdatedAt: timestamp("intel_updated_at", { withTimezone: true }),
+    notes: text("notes"),
+    // exa, import, manual...
+    source: text("source"),
     tags: text("tags")
       .array()
       .notNull()
@@ -146,10 +195,15 @@ export const contacts = pgTable(
     title: text("title"),
     linkedinUrl: text("linkedin_url"),
     email: text("email"),
-    // unknown = still to find, provided = given by the user (import), guessed = pattern-based,
-    // verified = confirmed by a check. A guessed email is never shown as verified.
+    // unknown = still to find, provided = given by the user (import), found = seen on public
+    // pages (e.g. Hunter sources), guessed = pattern-based, verified = confirmed by a check,
+    // invalid = the check failed. A guessed or found email is never shown as verified.
     emailStatus: text("email_status").notNull().default("unknown"),
     source: text("source"),
+    // Provider confidence score (0-100) and the public pages the address was seen on.
+    confidence: integer("confidence"),
+    department: text("department"),
+    sources: jsonb("sources"),
     notes: text("notes"),
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
     isDemo: boolean("is_demo").notNull().default(false),
@@ -220,4 +274,28 @@ export const agentRuns = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (t) => [index("agent_runs_user_idx").on(t.userId, t.startedAt)],
+);
+
+// Personalized outreach emails. "draft" lives only in Career OS; "in_mailbox"
+// means it was saved to the user's Drafts folder. Career OS never sends.
+export const emailDrafts = pgTable(
+  "email_drafts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: owner(),
+    companyId: uuid("company_id").references(() => companies.id, { onDelete: "cascade" }),
+    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+    applicationId: uuid("application_id").references(() => applications.id, { onDelete: "set null" }),
+    resumeId: uuid("resume_id").references(() => resumes.id, { onDelete: "set null" }),
+    toEmail: text("to_email"),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    language: text("language").notNull().default("fr"),
+    status: text("status").notNull().default("draft"),
+    generatedBy: text("generated_by"),
+    mailboxFolder: text("mailbox_folder"),
+    savedToMailboxAt: timestamp("saved_to_mailbox_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("email_drafts_user_company_idx").on(t.userId, t.companyId)],
 );

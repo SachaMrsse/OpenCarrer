@@ -1,9 +1,11 @@
 import { Badge } from "@/components/ui/badge";
 
 // Never present a guessed address as verified.
-const MAP: Record<string, { label: string; tone: "success" | "neutral" | "warning" | "primary" }> = {
+const MAP: Record<string, { label: string; tone: "success" | "neutral" | "warning" | "primary" | "danger" }> = {
   verified: { label: "Vérifié", tone: "success" },
   provided: { label: "Fourni par toi", tone: "primary" },
+  found: { label: "Trouvé, non vérifié", tone: "primary" },
+  invalid: { label: "Invalide", tone: "danger" },
   guessed: { label: "Supposé", tone: "warning" },
   unknown: { label: "À trouver", tone: "neutral" },
 };

@@ -5,11 +5,12 @@ import { claudeCliEnabled, runClaudeCli } from "@/lib/ai/providers/claude-cli";
 import { EMAIL_PRESETS, verifyEmail } from "@/lib/email/imap";
 import { openaiProvider } from "@/lib/ai/providers/openai";
 import { verifyOpenClaw } from "@/lib/openclaw/client";
+import { HunterError, hunterAccount } from "@/lib/contacts/hunter";
 import { exaProvider } from "@/lib/search/providers/exa";
 import { networkError } from "./http";
 import type { ResolvedCredential, VerifyResult } from "./types";
 
-export type IntegrationId = "claude-cli" | "anthropic" | "openai" | "exa" | "openclaw" | "email";
+export type IntegrationId = "claude-cli" | "anthropic" | "openai" | "exa" | "hunter" | "openclaw" | "email";
 
 export interface ConfigField {
   key: string;
@@ -23,7 +24,9 @@ export interface ConfigField {
 export interface IntegrationDefinition {
   id: IntegrationId;
   name: string;
-  category: "IA" | "Recherche" | "Agents" | "Email";
+  category: "IA" | "Recherche" | "Contacts" | "Agents" | "Email";
+  /** Shown only to the instance owner when the server enables it (e.g. local Claude CLI). */
+  ownerOnly?: boolean;
   /** False for integrations configured without a secret (e.g. the local Claude CLI). */
   requiresSecret: boolean;
   description: string;
@@ -51,6 +54,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     name: "Claude (abonnement)",
     category: "IA",
     requiresSecret: false,
+    ownerOnly: true,
     description:
       "Utilise ton abonnement Claude via Claude Code installé sur cette machine, au lieu d'une clé API facturée à l'usage.",
     capabilities: ["Rédaction", "Analyse", "Sans clé API"],
@@ -171,6 +175,39 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
         const s = errorStatus(err);
         if (s === 401 || s === 403) return { status: "invalid_credentials", message: "Exa a refusé la clé." };
         return networkError(err, "Exa");
+      }
+    },
+  },
+  {
+    id: "hunter",
+    name: "Hunter",
+    category: "Contacts",
+    requiresSecret: true,
+    description:
+      "Trouve les emails professionnels publics des recruteurs, RH et fondateurs d'une entreprise, avec leur source et un score de confiance.",
+    capabilities: ["Recherche par domaine", "Vérification d'email", "Sources publiques"],
+    secretLabel: "Clé API",
+    secretPlaceholder: "Clé API Hunter",
+    envSecret: "HUNTER_API_KEY",
+    fields: [],
+    setup: ["Crée un compte sur hunter.io, puis copie ta clé depuis hunter.io/api-keys."],
+    costNote:
+      "Le test de connexion est gratuit. Une recherche par entreprise coûte 1 crédit, une vérification 0,5 crédit (offre gratuite limitée chaque mois).",
+    available: true,
+    async verify(cred) {
+      try {
+        const a = await hunterAccount(cred.secret!);
+        const s = a.requests.searches;
+        const v = a.requests.verifications;
+        return {
+          status: "connected",
+          message: `Clé valide (offre ${a.plan_name}). Recherches : ${s.available - s.used} restantes, vérifications : ${v.available - v.used}.`,
+        };
+      } catch (err) {
+        if (err instanceof HunterError && err.status === 401) {
+          return { status: "invalid_credentials", message: err.message };
+        }
+        return networkError(err, "Hunter");
       }
     },
   },

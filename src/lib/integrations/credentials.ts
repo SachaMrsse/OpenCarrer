@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { getOwnerId } from "@/lib/auth/owner";
+import { detectClaudeCli } from "@/lib/ai/providers/claude-cli";
 import { decryptSecret, encryptSecret, secretHint } from "@/lib/crypto";
 import { db, schema } from "@/lib/db";
 import { getIntegration, hasCredentials, type IntegrationDefinition } from "./registry";
@@ -79,6 +80,21 @@ export async function getIntegrationView(userId: string, def: IntegrationDefinit
     };
   }
   const ready = resolved ? hasCredentials(def, resolved, Boolean(resolved.ownerAccess)) : false;
+  // The owner's local Claude subscription connects itself: no button to press.
+  if (def.id === "claude-cli" && ready && (!row || row.status !== "connected")) {
+    const version = await detectClaudeCli();
+    if (version) {
+      return {
+        id: def.id,
+        status: "connected",
+        source: "env",
+        secretHint: null,
+        config: resolved?.config ?? {},
+        lastCheckedAt: null,
+        lastMessage: `Détecté automatiquement sur cette machine (${version}).`,
+      };
+    }
+  }
   return {
     id: def.id,
     status: ready ? (row?.status ?? "not_configured") : "not_configured",
@@ -154,4 +170,17 @@ export async function verifyIntegration(userId: string, provider: string): Promi
   const result = await def.verify(cred);
   await recordVerification(userId, provider, result);
   return result;
+}
+
+export class MissingIntegrationError extends Error {}
+
+/** Returns a usable credential or throws a message that tells the user what to connect. */
+export async function requireCredential(userId: string, provider: string): Promise<ResolvedCredential> {
+  const def = getIntegration(provider);
+  if (!def) throw new MissingIntegrationError(`Intégration inconnue : ${provider}`);
+  const cred = await resolveCredential(userId, def);
+  if (cred.unreadable || !hasCredentials(def, cred, Boolean(cred.ownerAccess))) {
+    throw new MissingIntegrationError(`Connecte d'abord ${def.name} dans Paramètres > Intégrations.`);
+  }
+  return cred;
 }

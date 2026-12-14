@@ -1,0 +1,66 @@
+"use client";
+
+import { FileText } from "lucide-react";
+import { useTransition } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { deleteResumeAction, setDefaultResumeAction } from "./actions";
+
+export interface ResumeItem {
+  id: string;
+  label: string;
+  sizeKb: number;
+  isDefault: boolean;
+  chars: number;
+  preview: string;
+}
+
+export function ResumeList({ items }: { items: ResumeItem[] }) {
+  const [pending, start] = useTransition();
+  if (items.length === 0) return null;
+  return (
+    <ul className="divide-y divide-border rounded-lg border border-border">
+      {items.map((r) => (
+        <li key={r.id} className="p-3">
+          <div className="flex items-center gap-3">
+            <FileText className="size-4 text-muted-foreground" />
+            <span className="text-sm font-medium">{r.label}</span>
+            <span className="text-xs text-muted-foreground">{r.sizeKb} Ko</span>
+            {r.isDefault && <Badge tone="primary">Joint aux brouillons</Badge>}
+            {r.chars === 0 && <Badge tone="warning">Texte illisible</Badge>}
+            <div className="ml-auto flex gap-1">
+              {!r.isDefault && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={pending}
+                  onClick={() => start(() => setDefaultResumeAction(r.id))}
+                >
+                  Utiliser par défaut
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={pending}
+                onClick={() => start(() => deleteResumeAction(r.id))}
+              >
+                Supprimer
+              </Button>
+            </div>
+          </div>
+          {r.chars > 0 && (
+            <details className="mt-2">
+              <summary className="cursor-pointer text-xs text-muted-foreground">
+                Texte lu par l&apos;IA ({r.chars} caractères)
+              </summary>
+              <p className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
+                {r.preview}
+              </p>
+            </details>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
