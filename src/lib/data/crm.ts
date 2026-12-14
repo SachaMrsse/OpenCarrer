@@ -1,19 +1,18 @@
 import "server-only";
 import { and, asc, count, eq, ilike, isNotNull, or, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import {
-  classifyRows,
-  normalizeName,
-  type ImportRow,
-  type KnownData,
-  type RowVerdict,
-} from "@/lib/import/mapping";
+import { classifyRows, normalizeName, type ImportRow, type KnownData, type RowVerdict } from "@/lib/import/mapping";
 
 const { contacts, companies, applications } = schema;
 
 export async function loadKnown(userId: string): Promise<KnownData> {
   const rows = await db
-    .select({ fullName: contacts.fullName, email: contacts.email, linkedin: contacts.linkedinUrl, company: companies.name })
+    .select({
+      fullName: contacts.fullName,
+      email: contacts.email,
+      linkedin: contacts.linkedinUrl,
+      company: companies.name,
+    })
     .from(contacts)
     .leftJoin(companies, eq(companies.id, contacts.companyId))
     .where(eq(contacts.userId, userId));
@@ -135,7 +134,12 @@ export async function listContacts(userId: string, q?: string) {
       and(
         eq(contacts.userId, userId),
         term
-          ? or(ilike(contacts.fullName, term), ilike(contacts.email, term), ilike(contacts.title, term), ilike(companies.name, term))
+          ? or(
+              ilike(contacts.fullName, term),
+              ilike(contacts.email, term),
+              ilike(contacts.title, term),
+              ilike(companies.name, term),
+            )
           : undefined,
       ),
     )
@@ -174,7 +178,9 @@ export async function listCompanies(userId: string, q?: string) {
     .where(
       and(
         eq(companies.userId, userId),
-        term ? or(ilike(companies.name, term), ilike(companies.domain, term), ilike(companies.sector, term)) : undefined,
+        term
+          ? or(ilike(companies.name, term), ilike(companies.domain, term), ilike(companies.sector, term))
+          : undefined,
       ),
     )
     .orderBy(asc(companies.name))

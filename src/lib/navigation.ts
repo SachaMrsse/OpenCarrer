@@ -29,7 +29,12 @@ export const NAV: NavItem[] = [
     icon: Briefcase,
     phase: 2,
     purpose: "Toutes les candidatures issues d'offres publiées.",
-    upcoming: ["Ajout et édition des candidatures", "Vue Kanban et vue tableau", "Historique des statuts", "Import d'offres (Phase 5)"],
+    upcoming: [
+      "Ajout et édition des candidatures",
+      "Vue Kanban et vue tableau",
+      "Historique des statuts",
+      "Import d'offres (Phase 5)",
+    ],
   },
   {
     href: "/spontaneous",
@@ -37,7 +42,12 @@ export const NAV: NavItem[] = [
     icon: Send,
     phase: 3,
     purpose: "Prospection : trouver les entreprises et les bonnes personnes à contacter.",
-    upcoming: ["Recherche d'entreprises via Exa", "Analyse d'entreprise par agent", "Recherche de contacts avec niveau de confiance", "Emails personnalisés et brouillons Gmail (Phase 4)"],
+    upcoming: [
+      "Recherche d'entreprises via Exa",
+      "Analyse d'entreprise par agent",
+      "Recherche de contacts avec niveau de confiance",
+      "Emails personnalisés et brouillons Gmail (Phase 4)",
+    ],
   },
   {
     href: "/companies",
@@ -77,8 +87,11 @@ export const NAV: NavItem[] = [
     icon: Bot,
     phase: 6,
     purpose: "Discuter avec Career Manager, ton agent OpenClaw principal.",
-    upcoming: ["Conversations avec historique", "Actions proposées avec confirmation", "Résultats ouverts dans les modules"],
+    upcoming: [
+      "Conversations avec historique",
+      "Actions proposées avec confirmation",
+      "Résultats ouverts dans les modules",
+    ],
   },
   { href: "/settings", label: "Paramètres", icon: Settings, phase: 1, purpose: "", upcoming: [] },
 ];
-

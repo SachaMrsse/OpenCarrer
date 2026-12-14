@@ -36,7 +36,8 @@ export const AGENT_ACTIONS: AgentAction[] = [
     action: "companies.analyze",
     agentId: "careeros-intel",
     label: "Company Intelligence",
-    description: "Analyse une entreprise (produits, actualités, besoins) pour trouver une vraie raison de la contacter.",
+    description:
+      "Analyse une entreprise (produits, actualités, besoins) pour trouver une vraie raison de la contacter.",
     requiresApproval: false,
     phase: 3,
   },
@@ -52,7 +53,8 @@ export const AGENT_ACTIONS: AgentAction[] = [
     action: "outreach.draft",
     agentId: "careeros-outreach",
     label: "Email Outreach",
-    description: "Rédige une candidature spontanée personnalisée et prépare un brouillon Gmail. Jamais d'envoi sans ton accord.",
+    description:
+      "Rédige une candidature spontanée personnalisée et prépare un brouillon Gmail. Jamais d'envoi sans ton accord.",
     requiresApproval: true,
     phase: 4,
   },

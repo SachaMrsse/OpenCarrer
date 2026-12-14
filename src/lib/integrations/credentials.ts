@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
+import { getOwnerId } from "@/lib/auth/owner";
 import { decryptSecret, encryptSecret, secretHint } from "@/lib/crypto";
 import { db, schema } from "@/lib/db";
 import { getIntegration, hasCredentials, type IntegrationDefinition } from "./registry";
@@ -17,25 +18,40 @@ async function findRow(userId: string, provider: string) {
 }
 
 /**
- * Resolution order: key saved by this user in Settings, then the server env var
- * (self-hosted mode). A user's key is never used for another user.
+ * Resolution order: secret saved by this user in Settings (with the user's own
+ * config), then the server env (owner only, with the env config only).
+ * A server secret is never paired with user-supplied URLs or hosts, so nobody
+ * can redirect the operator's token or password to another server.
  */
-export async function resolveCredential(
-  userId: string,
-  def: IntegrationDefinition,
-): Promise<ResolvedCredential> {
+export async function resolveCredential(userId: string, def: IntegrationDefinition): Promise<ResolvedCredential> {
   const row = await findRow(userId, def.id);
+  const owner = (await getOwnerId()) === userId;
   const savedConfig = (row?.config ?? {}) as Record<string, string>;
-  const config: Record<string, string> = {};
-  for (const f of def.fields) {
-    config[f.key] = savedConfig[f.key] || process.env[f.envVar] || f.defaultValue || "";
-  }
+  const envConfig = () =>
+    Object.fromEntries(def.fields.map((f) => [f.key, process.env[f.envVar] || f.defaultValue || ""]));
+
   if (row?.encryptedSecret) {
-    return { secret: decryptSecret(row.encryptedSecret), config, source: "user" };
+    const config = Object.fromEntries(def.fields.map((f) => [f.key, savedConfig[f.key] || f.defaultValue || ""]));
+    try {
+      return { secret: decryptSecret(row.encryptedSecret), config, source: "user", ownerAccess: owner };
+    } catch {
+      return { secret: null, config, source: "user", unreadable: true, ownerAccess: owner };
+    }
   }
-  const env = process.env[def.envSecret];
-  if (env) return { secret: env, config, source: "env" };
-  return { secret: null, config, source: null };
+
+  if (!owner) {
+    // Non-owners only get their own non-secret settings (e.g. a model name).
+    const config = Object.fromEntries(def.fields.map((f) => [f.key, savedConfig[f.key] || f.defaultValue || ""]));
+    return { secret: null, config, source: null, ownerAccess: false };
+  }
+
+  const env = def.envSecret ? process.env[def.envSecret] : undefined;
+  if (env) return { secret: env, config: envConfig(), source: "env", ownerAccess: true };
+  // No secret anywhere: show the saved values (or env defaults) so the form stays filled.
+  const config = Object.fromEntries(
+    def.fields.map((f) => [f.key, savedConfig[f.key] || process.env[f.envVar] || f.defaultValue || ""]),
+  );
+  return { secret: null, config, source: null, ownerAccess: true };
 }
 
 export interface IntegrationView {
@@ -51,7 +67,18 @@ export interface IntegrationView {
 export async function getIntegrationView(userId: string, def: IntegrationDefinition): Promise<IntegrationView> {
   const row = await findRow(userId, def.id);
   const resolved = def.available ? await resolveCredential(userId, def) : null;
-  const ready = resolved ? hasCredentials(def, resolved) : false;
+  if (resolved?.unreadable) {
+    return {
+      id: def.id,
+      status: "connection_error",
+      source: "user",
+      secretHint: row?.secretHint ?? null,
+      config: resolved.config,
+      lastCheckedAt: row?.lastCheckedAt?.toISOString() ?? null,
+      lastMessage: "Clé illisible : ENCRYPTION_KEY a changé. Retire la clé puis saisis-la à nouveau.",
+    };
+  }
+  const ready = resolved ? hasCredentials(def, resolved, Boolean(resolved.ownerAccess)) : false;
   return {
     id: def.id,
     status: ready ? (row?.status ?? "not_configured") : "not_configured",
@@ -109,7 +136,15 @@ export async function verifyIntegration(userId: string, provider: string): Promi
     return { status: "connection_error", message: "Intégration pas encore disponible." };
   }
   const cred = await resolveCredential(userId, def);
-  if (!hasCredentials(def, cred)) {
+  if (cred.unreadable) {
+    const result: VerifyResult = {
+      status: "connection_error",
+      message: "Clé illisible : ENCRYPTION_KEY a changé. Retire la clé puis saisis-la à nouveau.",
+    };
+    await recordVerification(userId, provider, result);
+    return result;
+  }
+  if (!hasCredentials(def, cred, Boolean(cred.ownerAccess))) {
     const result: VerifyResult = def.requiresSecret
       ? { status: "connection_error", message: "Aucune clé configurée." }
       : await def.verify(cred);

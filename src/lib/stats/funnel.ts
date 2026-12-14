@@ -2,9 +2,22 @@
 // No database access here, so they are easy to unit test.
 
 export type Status =
-  | "discovered" | "saved" | "to_apply" | "preparing" | "applied" | "screening"
-  | "interview" | "technical_interview" | "final_interview" | "team_matching"
-  | "offer" | "accepted" | "declined" | "rejected" | "withdrawn" | "no_response";
+  | "discovered"
+  | "saved"
+  | "to_apply"
+  | "preparing"
+  | "applied"
+  | "screening"
+  | "interview"
+  | "technical_interview"
+  | "final_interview"
+  | "team_matching"
+  | "offer"
+  | "accepted"
+  | "declined"
+  | "rejected"
+  | "withdrawn"
+  | "no_response";
 
 export interface FunnelApplication {
   id: string;
@@ -16,8 +29,14 @@ export interface FunnelApplication {
 
 export const PRE_APPLY: Status[] = ["discovered", "saved", "to_apply", "preparing"];
 const INTERVIEW_STAGES: Status[] = [
-  "screening", "interview", "technical_interview", "final_interview",
-  "team_matching", "offer", "accepted", "declined",
+  "screening",
+  "interview",
+  "technical_interview",
+  "final_interview",
+  "team_matching",
+  "offer",
+  "accepted",
+  "declined",
 ];
 
 export const NODE_LABELS: Record<string, string> = {
@@ -40,8 +59,15 @@ export const NODE_LABELS: Record<string, string> = {
   offer_pending: "En réflexion",
 };
 
+// Statuses that prove the application was actually sent.
+const SENT_EVIDENCE: Status[] = ["applied", ...INTERVIEW_STAGES];
+
+/**
+ * Sent = it reached "applied" or a later stage. A terminal status alone
+ * (withdrawn, rejected, no_response) does not prove it: saved → withdrawn was never sent.
+ */
 export function isSent(app: FunnelApplication) {
-  return !PRE_APPLY.includes(app.status) || app.reached.includes("applied");
+  return SENT_EVIDENCE.some((s) => app.reached.includes(s) || app.status === s);
 }
 
 function has(app: FunnelApplication, ...s: Status[]) {

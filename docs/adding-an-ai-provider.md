@@ -5,7 +5,10 @@
    For an OpenAI-compatible server (Ollama, vLLM, LM Studio), reuse `createOpenAICompatibleProvider`:
    ```ts
    export const ollamaProvider = createOpenAICompatibleProvider({
-     id: "ollama", name: "Ollama", baseUrl: "http://127.0.0.1:11434/v1", defaultModel: "llama3.3",
+     id: "ollama",
+     name: "Ollama",
+     baseUrl: "http://127.0.0.1:11434/v1",
+     defaultModel: "llama3.3",
    });
    ```
 2. Register it in `src/lib/ai/registry.ts`.

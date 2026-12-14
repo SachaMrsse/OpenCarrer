@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import type { Status } from "@/lib/stats/funnel";
 
@@ -17,7 +17,13 @@ const COMPANIES = [
   ["Mosaic Labs", "mosaic.example", "IA", "1-10", "Paris"],
 ] as const;
 
-const TITLES = ["Stage Data Scientist", "Stage Data Analyst", "Stage ML Engineer", "Stage AI Engineer", "Alternance Data"];
+const TITLES = [
+  "Stage Data Scientist",
+  "Stage Data Analyst",
+  "Stage ML Engineer",
+  "Stage AI Engineer",
+  "Alternance Data",
+];
 
 // Small deterministic PRNG so the demo looks the same on every machine.
 function rng(seed: number) {
@@ -44,7 +50,18 @@ function demoPath(r: () => number): Status[] {
 }
 
 export async function seedDemoData(userId: string) {
-  await clearDemoData(userId);
+  // One transaction: a failure leaves nothing behind, and a lock per user
+  // serializes concurrent clicks instead of creating duplicates.
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"demo:" + userId}))`);
+    await clearDemoData(userId, tx);
+    await insertDemo(userId, tx);
+  });
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function insertDemo(userId: string, db: Tx) {
   const r = rng(42);
   const companyRows = await db
     .insert(schema.companies)
@@ -94,11 +111,13 @@ export async function seedDemoData(userId: string) {
   }
 }
 
-export async function clearDemoData(userId: string) {
+export async function clearDemoData(userId: string, tx: Tx | typeof db = db) {
   // Events cascade from applications.
-  await db.delete(schema.applications).where(and(eq(schema.applications.userId, userId), eq(schema.applications.isDemo, true)));
-  await db.delete(schema.contacts).where(and(eq(schema.contacts.userId, userId), eq(schema.contacts.isDemo, true)));
-  await db.delete(schema.companies).where(and(eq(schema.companies.userId, userId), eq(schema.companies.isDemo, true)));
+  await tx
+    .delete(schema.applications)
+    .where(and(eq(schema.applications.userId, userId), eq(schema.applications.isDemo, true)));
+  await tx.delete(schema.contacts).where(and(eq(schema.contacts.userId, userId), eq(schema.contacts.isDemo, true)));
+  await tx.delete(schema.companies).where(and(eq(schema.companies.userId, userId), eq(schema.companies.isDemo, true)));
 }
 
 export async function hasDemoData(userId: string) {

@@ -88,25 +88,23 @@ export function IntegrationCard(p: IntegrationCardProps) {
             </div>
           ))}
           {p.requiresSecret && (
-          <div className="space-y-1.5">
-            <Label htmlFor={`${p.id}-secret`}>{p.secretLabel}</Label>
-            <Input
-              id={`${p.id}-secret`}
-              name="secret"
-              type="password"
-              autoComplete="off"
-              placeholder={
-                p.view.secretHint
-                  ? `${p.view.secretHint} (laisser vide pour garder)`
-                  : p.secretPlaceholder
-              }
-            />
-            {p.view.source === "env" && (
-              <p className="text-xs text-muted-foreground">
-                Clé lue depuis le serveur (.env). Une clé saisie ici la remplace pour ton compte.
-              </p>
-            )}
-          </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${p.id}-secret`}>{p.secretLabel}</Label>
+              <Input
+                id={`${p.id}-secret`}
+                name="secret"
+                type="password"
+                autoComplete="off"
+                placeholder={
+                  p.view.secretHint ? `${p.view.secretHint} (laisser vide pour garder)` : p.secretPlaceholder
+                }
+              />
+              {p.view.source === "env" && (
+                <p className="text-xs text-muted-foreground">
+                  Clé lue depuis le serveur (.env). Une clé saisie ici la remplace pour ton compte.
+                </p>
+              )}
+            </div>
           )}
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -147,7 +145,9 @@ export function IntegrationCard(p: IntegrationCardProps) {
           </div>
 
           {(result || p.view.lastMessage) && (
-            <p className={cn("text-xs", result ? (result.ok ? "text-success" : "text-danger") : "text-muted-foreground")}>
+            <p
+              className={cn("text-xs", result ? (result.ok ? "text-success" : "text-danger") : "text-muted-foreground")}
+            >
               {result?.message ?? p.view.lastMessage}
             </p>
           )}

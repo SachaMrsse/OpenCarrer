@@ -22,9 +22,7 @@ interface CliJson {
 /** Flattens a conversation into one prompt; the CLI takes a single prompt per call. */
 export function toPrompt(req: ChatRequest): string {
   if (req.messages.length === 1) return req.messages[0].content;
-  return req.messages
-    .map((m) => `${m.role === "user" ? "Utilisateur" : "Assistant"} :\n${m.content}`)
-    .join("\n\n");
+  return req.messages.map((m) => `${m.role === "user" ? "Utilisateur" : "Assistant"} :\n${m.content}`).join("\n\n");
 }
 
 export function runClaudeCli(req: ChatRequest, timeoutMs = 300_000): Promise<string> {
@@ -42,7 +40,7 @@ export function runClaudeCli(req: ChatRequest, timeoutMs = 300_000): Promise<str
 
   return new Promise((resolve, reject) => {
     const child = execFile(
-      binary(),
+      /* turbopackIgnore: true */ binary(),
       args,
       { timeout: timeoutMs, maxBuffer: 10 * 1024 * 1024, signal: req.signal },
       (err, stdout, stderr) => {

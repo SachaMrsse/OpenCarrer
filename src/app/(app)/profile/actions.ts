@@ -8,7 +8,12 @@ import { db, schema } from "@/lib/db";
 const list = z
   .string()
   .max(1000)
-  .transform((s) => s.split(",").map((x) => x.trim()).filter(Boolean));
+  .transform((s) =>
+    s
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean),
+  );
 const optionalUrl = z.union([z.literal(""), z.url({ protocol: /^https?$/ })]);
 const optionalEmail = z.union([z.literal(""), z.email()]);
 

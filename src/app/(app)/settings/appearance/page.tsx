@@ -17,7 +17,9 @@ export default async function AppearancePage() {
       </section>
       <section>
         <h2 className="text-sm font-medium">Widgets du dashboard</h2>
-        <p className="mb-3 mt-1 text-sm text-muted-foreground">Masque ce qui ne t&apos;est pas utile. Enregistré dans ton profil.</p>
+        <p className="mb-3 mt-1 text-sm text-muted-foreground">
+          Masque ce qui ne t&apos;est pas utile. Enregistré dans ton profil.
+        </p>
         <form action={saveWidgetsAction} className="space-y-2.5">
           {WIDGETS.map((w) => (
             <label key={w.id} className="flex items-center gap-2.5 text-sm">
@@ -31,7 +33,9 @@ export default async function AppearancePage() {
               {w.label}
             </label>
           ))}
-          <Button type="submit" size="sm" className="mt-2">Enregistrer</Button>
+          <Button type="submit" size="sm" className="mt-2">
+            Enregistrer
+          </Button>
         </form>
       </section>
     </div>

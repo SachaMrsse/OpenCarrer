@@ -87,12 +87,11 @@ export function FlowDiagram({
   }, [graph, width, cardW]);
 
   // Applications that go through the focused node: used to light up their whole path.
-  const focus = pinned ?? hover;
+  // A node missing from the current graph (e.g. after a filter change) means no focus.
+  const candidate = pinned ?? hover;
+  const focus = candidate && graph.members[candidate] ? candidate : null;
   const focusIds = useMemo(() => (focus ? new Set(graph.members[focus] ?? []) : null), [focus, graph.members]);
-  const linkLit = useCallback(
-    (l: SL) => !focusIds || l.applicationIds.some((id) => focusIds.has(id)),
-    [focusIds],
-  );
+  const linkLit = useCallback((l: SL) => !focusIds || l.applicationIds.some((id) => focusIds.has(id)), [focusIds]);
   const nodeLit = (n: SN) => !focusIds || (graph.members[n.id] ?? []).some((id) => focusIds.has(id));
 
   const byId = useMemo(() => new Map(applications.map((a) => [a.id, a])), [applications]);
@@ -182,7 +181,12 @@ export function FlowDiagram({
                     <text x={13} y={36} className="fill-muted-foreground text-[10.5px]">
                       {n.value} candidature{n.value > 1 ? "s" : ""}
                     </text>
-                    <text x={cardW - 10} y={36} textAnchor="end" className="fill-foreground text-[10.5px] font-semibold tabular-nums">
+                    <text
+                      x={cardW - 10}
+                      y={36}
+                      textAnchor="end"
+                      className="fill-foreground text-[10.5px] font-semibold tabular-nums"
+                    >
                       {pct(n.value, total)}
                     </text>
                   </g>

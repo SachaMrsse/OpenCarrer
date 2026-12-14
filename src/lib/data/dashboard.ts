@@ -41,9 +41,7 @@ export async function loadApplications(
     })
     .from(applications)
     .leftJoin(companies, eq(companies.id, applications.companyId))
-    .where(
-      and(eq(applications.userId, userId), kind === "all" ? undefined : eq(applications.kind, kind)),
-    );
+    .where(and(eq(applications.userId, userId), kind === "all" ? undefined : eq(applications.kind, kind)));
 
   const days = PERIODS.find((p) => p.key === period)?.days ?? null;
   const since = days ? Date.now() - days * 86_400_000 : null;

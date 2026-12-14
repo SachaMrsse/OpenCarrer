@@ -85,7 +85,9 @@ export function ImportPanel({ onDone }: { onDone?: () => void }) {
           )}
         >
           <Upload className="size-5 text-muted-foreground" strokeWidth={1.75} />
-          <span className="text-sm font-medium">{pending ? "Lecture du fichier…" : "Dépose ton fichier Excel ou CSV"}</span>
+          <span className="text-sm font-medium">
+            {pending ? "Lecture du fichier…" : "Dépose ton fichier Excel ou CSV"}
+          </span>
           <span className="text-xs text-muted-foreground">
             .xlsx ou .csv, 5 Mo max. La première ligne doit contenir les noms de colonnes.
           </span>
@@ -114,9 +116,7 @@ export function ImportPanel({ onDone }: { onDone?: () => void }) {
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-medium text-muted-foreground">
-              Colonnes détectées. Corrige si besoin.
-            </p>
+            <p className="mb-2 text-xs font-medium text-muted-foreground">Colonnes détectées. Corrige si besoin.</p>
             <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
               {IMPORT_FIELDS.map((f) => (
                 <label key={f.key} className="flex items-center justify-between gap-2 text-xs">
@@ -144,7 +144,9 @@ export function ImportPanel({ onDone }: { onDone?: () => void }) {
               <thead className="sticky top-0 bg-muted text-muted-foreground">
                 <tr>
                   {["Ligne", "Nom", "Email", "Poste", "Entreprise", "Statut"].map((h) => (
-                    <th key={h} className="px-3 py-2 font-medium">{h}</th>
+                    <th key={h} className="px-3 py-2 font-medium">
+                      {h}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -157,11 +159,7 @@ export function ImportPanel({ onDone }: { onDone?: () => void }) {
                     <td className="px-3 py-1.5">{r.title ?? "—"}</td>
                     <td className="px-3 py-1.5">{r.company ?? r.companyDomain ?? "—"}</td>
                     <td className="px-3 py-1.5">
-                      {r.verdict.status === "new" ? (
-                        <span className="text-success">Nouveau</span>
-                      ) : (
-                        r.verdict.reason
-                      )}
+                      {r.verdict.status === "new" ? <span className="text-success">Nouveau</span> : r.verdict.reason}
                     </td>
                   </tr>
                 ))}

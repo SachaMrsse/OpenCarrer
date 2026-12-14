@@ -19,7 +19,9 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
       />
       {companies.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border p-8">
-          <p className="text-sm font-medium">{q ? "Aucune entreprise ne correspond." : "Aucune entreprise pour l'instant"}</p>
+          <p className="text-sm font-medium">
+            {q ? "Aucune entreprise ne correspond." : "Aucune entreprise pour l'instant"}
+          </p>
           {!q && (
             <p className="mt-1 max-w-md text-sm text-muted-foreground">
               Elles sont créées automatiquement quand tu importes tes contacts.{" "}
@@ -34,7 +36,9 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
           <thead className="border-b border-border text-xs text-muted-foreground">
             <tr>
               {["Entreprise", "Domaine", "Secteur", "Lieu", "Contacts", "Candidatures"].map((h) => (
-                <th key={h} className="pb-2 pr-4 font-medium">{h}</th>
+                <th key={h} className="pb-2 pr-4 font-medium">
+                  {h}
+                </th>
               ))}
             </tr>
           </thead>
@@ -47,7 +51,12 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
                 </td>
                 <td className="py-2.5 pr-4 text-muted-foreground">
                   {c.domain ? (
-                    <a href={`https://${c.domain}`} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                    <a
+                      href={`https://${c.domain}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:underline"
+                    >
                       {c.domain}
                     </a>
                   ) : (

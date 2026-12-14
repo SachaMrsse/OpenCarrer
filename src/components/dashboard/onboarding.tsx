@@ -14,7 +14,10 @@ export function Onboarding({ steps }: { steps: OnboardingStep[] }) {
         </span>
       </div>
       <div className="mb-4 h-1 overflow-hidden rounded-full bg-muted">
-        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(done / steps.length) * 100}%` }} />
+        <div
+          className="h-full rounded-full bg-primary transition-all"
+          style={{ width: `${(done / steps.length) * 100}%` }}
+        />
       </div>
       <ol className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
         {steps.map((s) => (

@@ -34,9 +34,7 @@ export function LoginForm({ allowSignup }: { allowSignup: boolean }) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <h1 className="text-lg font-semibold tracking-tight">
-        {mode === "signin" ? "Connexion" : "Créer ton compte"}
-      </h1>
+      <h1 className="text-lg font-semibold tracking-tight">{mode === "signin" ? "Connexion" : "Créer ton compte"}</h1>
       {mode === "signup" && (
         <div className="space-y-1.5">
           <Label htmlFor="name">Nom</Label>

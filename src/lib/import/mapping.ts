@@ -37,19 +37,38 @@ export function normalizeHeader(h: string): string {
     .trim();
 }
 
+// For "contains" matching, most specific fields first: "Contact email" is an email,
+// "Company website" is a website, not a name or a company.
+const CONTAINS_ORDER: ImportField[] = [
+  "email",
+  "linkedinUrl",
+  "website",
+  "firstName",
+  "lastName",
+  "title",
+  "notes",
+  "company",
+  "fullName",
+];
+// Too generic to be trusted inside a longer header.
+const EXACT_ONLY = new Set(["contact", "name", "nom", "mail", "url", "site", "role"]);
+
 /** Guesses which column holds which field from the header row. */
 export function detectColumns(headers: string[]): ColumnMapping {
-  const normalized = headers.map(normalizeHeader);
+  const normalized = headers.map((h) => normalizeHeader(h).replace(/\be mail\b/g, "email"));
   const mapping: ColumnMapping = {};
   const used = new Set<number>();
   // Exact matches first, then "contains" matches, so "nom" does not steal "nom complet".
   for (const pass of ["exact", "contains"] as const) {
-    for (const field of Object.keys(SYNONYMS) as ImportField[]) {
+    const fields = pass === "exact" ? (Object.keys(SYNONYMS) as ImportField[]) : CONTAINS_ORDER;
+    for (const field of fields) {
       if (mapping[field] !== undefined) continue;
       const idx = normalized.findIndex(
         (h, i) =>
           !used.has(i) &&
-          SYNONYMS[field].some((s) => (pass === "exact" ? h === s : h.includes(s) && s.length > 3)),
+          SYNONYMS[field].some((s) =>
+            pass === "exact" ? h === s : !EXACT_ONLY.has(s) && s.length > 3 && h.includes(s),
+          ),
       );
       if (idx >= 0) {
         mapping[field] = idx;
@@ -62,9 +81,28 @@ export function detectColumns(headers: string[]): ColumnMapping {
 
 // Personal mailbox providers: their domain says nothing about the employer.
 const GENERIC_DOMAINS = new Set([
-  "gmail.com", "googlemail.com", "outlook.com", "outlook.fr", "hotmail.com", "hotmail.fr", "live.com",
-  "live.fr", "yahoo.com", "yahoo.fr", "icloud.com", "me.com", "proton.me", "protonmail.com", "orange.fr",
-  "free.fr", "sfr.fr", "laposte.net", "wanadoo.fr", "aol.com", "gmx.com", "gmx.fr",
+  "gmail.com",
+  "googlemail.com",
+  "outlook.com",
+  "outlook.fr",
+  "hotmail.com",
+  "hotmail.fr",
+  "live.com",
+  "live.fr",
+  "yahoo.com",
+  "yahoo.fr",
+  "icloud.com",
+  "me.com",
+  "proton.me",
+  "protonmail.com",
+  "orange.fr",
+  "free.fr",
+  "sfr.fr",
+  "laposte.net",
+  "wanadoo.fr",
+  "aol.com",
+  "gmx.com",
+  "gmx.fr",
 ]);
 
 export function normalizeDomain(input: string | null | undefined): string | null {
@@ -72,7 +110,10 @@ export function normalizeDomain(input: string | null | undefined): string | null
   let s = input.trim().toLowerCase();
   if (!s) return null;
   if (s.includes("@")) s = s.split("@").pop()!;
-  s = s.replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").split(/[/?#:]/)[0];
+  s = s
+    .replace(/^[a-z]+:\/\//, "")
+    .replace(/^www\./, "")
+    .split(/[/?#:]/)[0];
   return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s) ? s : null;
 }
 
@@ -82,7 +123,11 @@ export function companyDomainFromEmail(email: string | null): string | null {
 }
 
 export function normalizeEmail(input: string | null | undefined): string | null {
-  const s = input?.trim().toLowerCase().replace(/^mailto:/, "") ?? "";
+  const s =
+    input
+      ?.trim()
+      .toLowerCase()
+      .replace(/^mailto:/, "") ?? "";
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? s : null;
 }
 
@@ -93,12 +138,7 @@ export function normalizeLinkedin(input: string | null | undefined): string | nu
 }
 
 export function normalizeName(input: string): string {
-  return input
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
+  return input.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 export interface ImportRow {
@@ -121,9 +161,7 @@ export function toImportRows(rows: string[][], mapping: ColumnMapping, firstLine
   return rows.map((row, i) => {
     const email = normalizeEmail(get(row, "email"));
     const fullName =
-      get(row, "fullName") ??
-      ([get(row, "firstName"), get(row, "lastName")].filter(Boolean).join(" ") || null) ??
-      "";
+      get(row, "fullName") ?? ([get(row, "firstName"), get(row, "lastName")].filter(Boolean).join(" ") || null) ?? "";
     return {
       line: firstLine + i,
       fullName: fullName ?? "",
@@ -144,7 +182,8 @@ export interface KnownData {
   nameCompany: Set<string>;
 }
 
-export type RowVerdict = { status: "new" } | { status: "duplicate"; reason: string } | { status: "invalid"; reason: string };
+export type RowVerdict =
+  { status: "new" } | { status: "duplicate"; reason: string } | { status: "invalid"; reason: string };
 
 /** Classifies each row against what is already in Career OS and earlier rows of the same file. */
 export function classifyRows(rows: ImportRow[], known: KnownData): RowVerdict[] {
@@ -157,7 +196,8 @@ export function classifyRows(rows: ImportRow[], known: KnownData): RowVerdict[] 
     if (!r.fullName && !r.email) return { status: "invalid", reason: "Ni nom ni email" };
     const nc = r.fullName && r.company ? `${normalizeName(r.fullName)}|${normalizeName(r.company)}` : null;
     if (r.email && seen.emails.has(r.email)) return { status: "duplicate", reason: "Email déjà connu" };
-    if (r.linkedinUrl && seen.linkedins.has(r.linkedinUrl)) return { status: "duplicate", reason: "LinkedIn déjà connu" };
+    if (r.linkedinUrl && seen.linkedins.has(r.linkedinUrl))
+      return { status: "duplicate", reason: "LinkedIn déjà connu" };
     if (nc && seen.nameCompany.has(nc)) return { status: "duplicate", reason: "Même nom et entreprise" };
     if (r.email) seen.emails.add(r.email);
     if (r.linkedinUrl) seen.linkedins.add(r.linkedinUrl);

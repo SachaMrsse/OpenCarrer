@@ -29,11 +29,11 @@ Add your API keys in **Paramètres > Intégrations**. None is required to start.
 
 ## Useful commands
 
-| Command | What it does |
-| --- | --- |
-| `pnpm dev` | Dev server with hot reload |
-| `pnpm test` | Unit tests (Vitest) |
-| `pnpm lint` / `pnpm typecheck` | ESLint / TypeScript checks |
-| `pnpm db:generate` | Create a migration after a schema change |
-| `pnpm db:migrate` | Apply migrations |
-| `pnpm db:studio` | Browse the database in the browser |
+| Command                        | What it does                             |
+| ------------------------------ | ---------------------------------------- |
+| `pnpm dev`                     | Dev server with hot reload               |
+| `pnpm test`                    | Unit tests (Vitest)                      |
+| `pnpm lint` / `pnpm typecheck` | ESLint / TypeScript checks               |
+| `pnpm db:generate`             | Create a migration after a schema change |
+| `pnpm db:migrate`              | Apply migrations                         |
+| `pnpm db:studio`               | Browse the database in the browser       |

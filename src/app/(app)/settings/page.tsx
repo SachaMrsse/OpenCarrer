@@ -44,7 +44,9 @@ export default async function IntegrationsPage() {
             ))}
           </select>
         </div>
-        <Button type="submit" size="sm">Enregistrer</Button>
+        <Button type="submit" size="sm">
+          Enregistrer
+        </Button>
       </form>
       {INTEGRATIONS.map((def, i) => (
         <IntegrationCard

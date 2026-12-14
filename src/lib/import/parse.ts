@@ -13,7 +13,8 @@ function cellText(value: ExcelJS.CellValue): string {
   if (value === null || value === undefined) return "";
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   if (typeof value === "object") {
-    if ("text" in value && value.text !== undefined) return String(value.text); // hyperlink
+    // hyperlink: its text can itself be rich text
+    if ("text" in value && value.text !== undefined) return cellText(value.text as ExcelJS.CellValue);
     if ("hyperlink" in value) return String(value.hyperlink);
     if ("richText" in value) return value.richText.map((r) => r.text).join("");
     if ("result" in value) return cellText(value.result as ExcelJS.CellValue); // formula
@@ -30,7 +31,8 @@ async function parseXlsx(buffer: Buffer): Promise<string[][]> {
   const out: string[][] = [];
   ws.eachRow({ includeEmpty: false }, (row) => {
     const values: string[] = [];
-    for (let c = 1; c <= ws.actualColumnCount; c++) values.push(cellText(row.getCell(c).value).trim());
+    // columnCount is the index of the last used column (actualColumnCount skips empty ones).
+    for (let c = 1; c <= ws.columnCount; c++) values.push(cellText(row.getCell(c).value).trim());
     out.push(values);
   });
   return out;
@@ -77,8 +79,12 @@ export async function parseSpreadsheet(file: File): Promise<Sheet> {
   let all: string[][];
   if (name.endsWith(".xlsx")) all = await parseXlsx(buffer);
   else if (name.endsWith(".csv") || name.endsWith(".txt")) all = parseCsv(buffer.toString("utf8"));
-  else throw new Error("Format non supporté. Utilise un fichier .xlsx ou .csv (les .xls anciens : réenregistre en .xlsx).");
-  if (all.length < 2) throw new Error("Le fichier doit contenir une ligne d'en-têtes et au moins une ligne de données.");
+  else
+    throw new Error(
+      "Format non supporté. Utilise un fichier .xlsx ou .csv (les .xls anciens : réenregistre en .xlsx).",
+    );
+  if (all.length < 2)
+    throw new Error("Le fichier doit contenir une ligne d'en-têtes et au moins une ligne de données.");
   const [headers, ...rows] = all;
   if (rows.length > MAX_IMPORT_ROWS) throw new Error(`Trop de lignes (${MAX_IMPORT_ROWS} maximum).`);
   return { headers, rows };
