@@ -43,6 +43,13 @@
       "when": 1797266078149,
       "tag": "0005_outreach_send",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797267941263,
+      "tag": "0006_email_pattern",
+      "breakpoints": true
     }
   ]
 }

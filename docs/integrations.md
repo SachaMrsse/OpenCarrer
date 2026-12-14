@@ -33,6 +33,26 @@ API keys, billed per token by the provider. Gemini goes through Google's OpenAI-
 the card. OpenAI-compatible local servers (Ollama, vLLM) can be added, see
 [adding an AI provider](adding-an-ai-provider.md).
 
+## Gmail (Google OAuth)
+
+The simplest mailbox: one click, no app password, and it can both create drafts and send the
+emails the user clicks "Envoyer" on. Scope: `gmail.compose` only (it cannot read the inbox).
+
+Whoever hosts CarIn creates one OAuth client, once:
+
+1. console.cloud.google.com: create a project, enable **Gmail API**.
+2. Google Auth Platform (consent screen): type **External**, publishing status **Testing**, add your
+   own address under **Test users** (up to 100 people, enough for a personal install).
+3. Clients: **Create OAuth client**, type **Web application**, authorized redirect URI
+   `<NEXT_PUBLIC_APP_URL>/api/oauth/google/callback` (locally `http://localhost:3000/api/oauth/google/callback`).
+4. Put the client id and secret in `.env.local` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, restart.
+
+Then Paramètres > Connexions > Gmail > "Se connecter avec Google". Google shows "app not verified"
+for your own app in testing: Continue. In testing mode Google expires the authorization after 7 days;
+reconnect, or publish the app (Google asks for a verification for this scope when you do).
+
+Gmail comes first when several mailboxes are connected.
+
 ## Outlook / Microsoft 365 (OAuth)
 
 Microsoft refuses passwords for IMAP since September 2024, so Outlook, Hotmail and Microsoft 365 mailboxes connect
@@ -136,6 +156,20 @@ describe the candidate and nothing may be invented. The user reads and edits, th
 - **Passer**: left out of the list (tag `outreach-skip`), still in the targets.
 
 Nothing is ever sent without that click. Outlook is connected for drafts only.
+
+## Company email formats
+
+When one address of a company is known (`bradley.lafond@fundora.fr`), CarIn learns the format
+(`{first}.{last}`, same syntax as Hunter's `pattern`) and stores it on the company. Every colleague
+with a name but no address gets one built from it, marked "guessed" (never "verified"). This runs
+after a contacts import, after a Hunter search and when a contact is added, and costs nothing.
+Formats are learned from verified, found or provided addresses first, guesses only when nothing else is known.
+
+## No response
+
+An application sent 30 days ago (`NO_RESPONSE_DAYS`) still at "Envoyée" moves to "Sans réponse",
+with the event dated at that deadline. It runs when the Dashboard, Candidatures or Spontanées page opens,
+and only once per application: moving it back by hand sticks.
 
 ## Duplicate companies
 

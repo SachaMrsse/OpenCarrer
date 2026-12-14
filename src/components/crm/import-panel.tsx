@@ -85,7 +85,7 @@ export function ImportPanel({
       if (!res.ok) return setMessage({ ok: false, text: res.message });
       setMessage({
         ok: true,
-        text: `${res.companiesCreated} entreprises et ${res.contactsCreated} personnes ajoutées. ${res.duplicates} déjà connues, ignorées.`,
+        text: `${res.companiesCreated} entreprises et ${res.contactsCreated} personnes ajoutées. ${res.duplicates} déjà connues, ignorées.${res.fromPattern ? ` ${res.fromPattern} adresses déduites du format de leur entreprise (à vérifier).` : ""}`,
       });
       setAnalysis(null);
       setFile(null);

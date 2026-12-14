@@ -50,3 +50,29 @@ describe("companyKey location words", () => {
     expect(companyKey("Alan SAS")).toBe(companyKey("Alan"));
   });
 });
+
+describe("duplicateGroups safety", () => {
+  const row = (id: string, name: string, domain: string | null) => ({
+    id,
+    name,
+    domain,
+    tier: null,
+    isFavorite: false,
+    filled: 0,
+    createdAt: new Date(0),
+  });
+  it("never merges two companies with different sites, or non-Latin names", () => {
+    expect(duplicateGroups([row("1", "Orange", "orange.com"), row("2", "Orange Paris", "orange-paris.fr")])).toEqual(
+      [],
+    );
+    expect(duplicateGroups([row("1", "腾讯", null), row("2", "Яндекс", null)])).toEqual([]);
+    expect(duplicateGroups([row("1", "Qonto", "qonto.com"), row("2", "Qonto France", null)]).length).toBe(1);
+    // The first one has no site: the two others with different sites must still stay apart.
+    const g = duplicateGroups([
+      row("1", "Orange", null),
+      row("2", "Orange", "orange.com"),
+      row("3", "Orange", "orange-paris.fr"),
+    ]);
+    expect(g.every((x) => !(x.some((r) => r.id === "2") && x.some((r) => r.id === "3")))).toBe(true);
+  });
+});

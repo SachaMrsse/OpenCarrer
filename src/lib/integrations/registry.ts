@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { anthropicProvider } from "@/lib/ai/providers/anthropic";
 import { claudeCliEnabled, runClaudeCli } from "@/lib/ai/providers/claude-cli";
 import { connectionFrom, EMAIL_PRESETS, verifyEmail } from "@/lib/email/imap";
+import { googleConfigured, googleRedirectUri, verifyGoogle } from "@/lib/email/google";
 import { microsoftConfigured, microsoftRedirectUri, verifyMicrosoft } from "@/lib/email/microsoft";
 import { geminiProvider, openaiProvider } from "@/lib/ai/providers/openai";
 import { verifyOpenClaw } from "@/lib/openclaw/client";
@@ -12,7 +13,7 @@ import { networkError } from "./http";
 import type { ResolvedCredential, VerifyResult } from "./types";
 
 export type IntegrationId =
-  "claude-cli" | "anthropic" | "openai" | "gemini" | "exa" | "hunter" | "openclaw" | "outlook" | "email";
+  "claude-cli" | "anthropic" | "openai" | "gemini" | "exa" | "hunter" | "openclaw" | "gmail" | "outlook" | "email";
 
 export interface ConfigField {
   key: string;
@@ -40,7 +41,7 @@ export interface IntegrationDefinition {
   setup: string[];
   costNote?: string;
   /** Connected through an OAuth redirect instead of a pasted key. */
-  oauth?: boolean;
+  oauth?: { provider: "Google" | "Microsoft"; start: string; ready: () => boolean };
   /** False when the integration is planned but not usable yet. */
   available: boolean;
   availableInPhase?: number;
@@ -276,11 +277,40 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     },
   },
   {
+    id: "gmail",
+    name: "Gmail",
+    category: "Email",
+    requiresSecret: true,
+    oauth: { provider: "Google", start: "/api/oauth/google/start", ready: googleConfigured },
+    description:
+      "Ta boîte Gmail, connectée par Google en un clic : pas de mot de passe d'application. CarIn prépare des brouillons et envoie seulement les mails sur lesquels tu cliques « Envoyer ».",
+    capabilities: ["Brouillons", "Envoi un par un", "Pièces jointes", "Copie cachée"],
+    secretLabel: "",
+    secretPlaceholder: "",
+    envSecret: "",
+    fields: [{ key: "user", label: "Adresse", placeholder: "", envVar: "GMAIL_USER" }],
+    setup: [
+      "Clique sur « Se connecter avec Google », choisis ton compte et accepte « Gérer les brouillons et envoyer des e-mails ».",
+      "Google peut afficher « Application non validée » : c'est ta propre app, clique sur Continuer.",
+    ],
+    costNote: "Gratuit. Tu peux retirer l'accès à tout moment sur myaccount.google.com/permissions.",
+    available: true,
+    async verify(cred) {
+      if (!googleConfigured()) {
+        return {
+          status: "connection_error",
+          message: `Connexion Google non configurée sur ce serveur (GOOGLE_CLIENT_ID). URL de redirection à déclarer : ${googleRedirectUri()}`,
+        };
+      }
+      return verifyGoogle(cred.secret!);
+    },
+  },
+  {
     id: "outlook",
     name: "Outlook / Microsoft 365",
     category: "Email",
     requiresSecret: true,
-    oauth: true,
+    oauth: { provider: "Microsoft", start: "/api/oauth/microsoft/start", ready: microsoftConfigured },
     description:
       "Ta boîte Outlook, Hotmail ou Microsoft 365 (école, entreprise), connectée par Microsoft. CarIn crée des brouillons, n'envoie jamais rien.",
     capabilities: ["Brouillons", "Pièces jointes"],
@@ -307,7 +337,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
   },
   {
     id: "email",
-    name: "Gmail et autres (IMAP)",
+    name: "Autre boîte (IMAP)",
     category: "Email",
     requiresSecret: true,
     description:

@@ -52,6 +52,8 @@ export function pickDecisionMaker<T extends TargetContact>(list: T[]): T | null 
 }
 
 export const FOLLOW_UP_DAYS = 7;
+/** Sent this many days ago with nothing since: counted as "Sans réponse" (a later reply moves it back). */
+export const NO_RESPONSE_DAYS = 30;
 
 /**
  * Follow-up date: 7 days after sending, while no answer came back.

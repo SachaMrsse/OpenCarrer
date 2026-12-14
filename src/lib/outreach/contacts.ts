@@ -1,4 +1,5 @@
 import "server-only";
+import { fillFromPatterns } from "@/lib/data/email-patterns";
 import { and, eq, sql } from "drizzle-orm";
 import {
   domainSearch,
@@ -88,7 +89,10 @@ export async function findCompanyContacts(userId: string, companyId: string) {
     ? null
     : // A failed Exa search (quota, key) must not lose what Hunter already found and charged.
       await findPeopleTeam(userId, companyId, company.name, company.domain ?? domainFound, secret!).catch(() => null);
+  // Colleagues found without an address get the company's format (free, marked as guessed).
+  const fromPattern = mismatch ? 0 : await fillFromPatterns(userId, { companyId, hint: r.pattern });
   return {
+    fromPattern,
     found: emails.length + (people?.created ?? 0),
     created: created + (people?.created ?? 0),
     known: emails.length - created,
@@ -142,6 +146,8 @@ export async function addManualContact(
     })
     .onConflictDoNothing()
     .returning({ id: contacts.id });
+  // A new address teaches the format, a new name without one gets it.
+  if (inserted.length > 0 && companyId) await fillFromPatterns(userId, { companyId });
   return inserted.length > 0;
 }
 

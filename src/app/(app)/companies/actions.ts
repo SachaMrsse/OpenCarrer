@@ -76,7 +76,7 @@ export async function findContactsAction(_prev: ActionResult, form: FormData): P
     refresh(id);
     if (r.found === 0) return "Aucun décideur trouvé chez Hunter (recherche non facturée).";
     const via = r.linkedinFound ? `, dont ${r.linkedinFound} trouvés sur LinkedIn` : "";
-    return `${r.created} nouveaux contacts${via}, ${r.known} déjà connus (${r.creditsUsed} crédit${r.creditsUsed > 1 ? "s" : ""} Hunter${r.exaSearches ? ", 1 recherche Exa" : ""}).`;
+    return `${r.created} nouveaux contacts${via}, ${r.known} déjà connus (${r.creditsUsed} crédit${r.creditsUsed > 1 ? "s" : ""} Hunter${r.exaSearches ? ", 1 recherche Exa" : ""}).${r.fromPattern ? ` ${r.fromPattern} adresse${r.fromPattern > 1 ? "s" : ""} déduite${r.fromPattern > 1 ? "s" : ""} du format de l'entreprise.` : ""}`;
   });
 }
 

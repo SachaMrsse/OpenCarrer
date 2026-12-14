@@ -50,6 +50,9 @@ export function firstName(fullName: string | null | undefined): string {
   const n = (fullName ?? "").trim();
   if (!n || n.includes("@")) return "";
   const first = n.split(/\s+/)[0];
+  // An address part stored as a name ("rh", "jean.dupont", "contact2") is not a first name.
+  if (!n.includes(" ") && /[._\d]|^(rh|hr|contact|hello|info|jobs?|careers?|recrutement|talent|team)$/i.test(first))
+    return "";
   return first.charAt(0).toUpperCase() + first.slice(1);
 }
 

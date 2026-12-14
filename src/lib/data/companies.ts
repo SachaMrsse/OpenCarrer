@@ -232,3 +232,13 @@ export async function spontaneousTargets(userId: string) {
 }
 
 export type SpontaneousTarget = Awaited<ReturnType<typeof spontaneousTargets>>[number];
+
+/** Ready to write to: someone with a usable address, nothing sent or drafted yet, not skipped. */
+export function isSendable(t: SpontaneousTarget) {
+  return Boolean(
+    t.contact?.email &&
+    t.contact.emailStatus !== "invalid" &&
+    (!t.application || t.application.status === "to_apply") &&
+    !t.tags.includes("outreach-skip"),
+  );
+}

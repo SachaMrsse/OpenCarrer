@@ -3,6 +3,8 @@
 import { useTransition } from "react";
 import { STATUS_LABELS, STATUS_ORDER } from "@/lib/stats/labels";
 import type { Status } from "@/lib/stats/funnel";
+import { laneOf } from "@/lib/stats/pipeline";
+import { LANE_TONE } from "./lane-tone";
 import { cn } from "@/lib/utils";
 
 /** Changes an application's status as soon as a value is picked. */
@@ -25,7 +27,8 @@ export function StatusSelect({
       disabled={pending}
       onChange={(e) => start(() => action(id, e.target.value as Status))}
       className={cn(
-        "ui-select appearance-none pr-7 h-7 rounded-md border border-border bg-surface pl-2 text-xs disabled:opacity-50",
+        "ui-select h-7 appearance-none rounded-md border bg-surface pr-7 pl-2 text-xs disabled:opacity-50",
+        LANE_TONE[laneOf(status)].field,
         className,
       )}
     >

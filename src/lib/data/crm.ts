@@ -1,4 +1,5 @@
 import "server-only";
+import { fillFromPatterns } from "./email-patterns";
 import { mergeDuplicateCompanies } from "./dedupe";
 import { and, asc, count, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { countryFromLocation } from "@/lib/outreach/tiers";
@@ -189,11 +190,14 @@ export async function importContacts(userId: string, rows: ImportRow[], source: 
 
   // A list often names a company slightly differently from what CarIn knows: merge them.
   const merged = await mergeDuplicateCompanies(userId);
+  // One known "prenom.nom@" address gives the format for everyone else at that company.
+  const fromPattern = await fillFromPatterns(userId);
 
   return {
     contactsCreated,
     companiesCreated: Math.max(0, companiesCreated - merged),
     merged,
+    fromPattern,
     duplicates: verdicts.filter((v) => v.status === "duplicate").length,
     invalid: verdicts.filter((v) => v.status === "invalid").length,
   };

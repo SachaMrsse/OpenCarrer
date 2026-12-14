@@ -175,6 +175,8 @@ export const companies = pgTable(
     priority: text("priority"),
     score: integer("score"),
     careersUrl: text("careers_url"),
+    // Address format of the company, e.g. "{first}.{last}" (from Hunter or a known address).
+    emailPattern: text("email_pattern"),
     // What the company does and why it matters, extracted from its site (Exa).
     intel: text("intel"),
     intelUpdatedAt: timestamp("intel_updated_at", { withTimezone: true }),

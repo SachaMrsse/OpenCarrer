@@ -81,7 +81,7 @@ export async function setAIPreferenceAction(form: FormData) {
 
 export async function createTestDraftAction(provider: string): Promise<ActionResult> {
   const user = await requireUser();
-  const only = provider === "outlook" ? "outlook" : "email";
+  const only = provider === "outlook" || provider === "gmail" ? provider : "email";
   const to = await mailboxAddress(user.id, only);
   if (!to) return { ok: false, message: "Connecte d'abord ta boîte mail." };
   try {

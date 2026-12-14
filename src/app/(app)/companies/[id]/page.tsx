@@ -1,3 +1,4 @@
+import { readablePattern } from "@/lib/outreach/email-pattern";
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -105,8 +106,17 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
 
       <Block
         title="2. Qui contacter"
-        hint="Hunter cherche les emails publics : RH et recrutement d'abord, puis fondateurs et dirigeants. 1 à 2 crédits."
+        hint="Talent Acquisition et RH d'abord, puis fondateurs et dirigeants. Hunter, puis LinkedIn via Exa. 1 à 3 crédits."
       >
+        {company.emailPattern && company.domain && (
+          <p className="mb-3 text-xs text-muted-foreground">
+            Format des adresses :{" "}
+            <span className="font-mono text-foreground">
+              {readablePattern(company.emailPattern)}@{company.domain}
+            </span>
+            . Appliqué aux personnes sans adresse (marquées « supposée »).
+          </p>
+        )}
         <ActionForm
           action={findContactsAction}
           hidden={hidden}

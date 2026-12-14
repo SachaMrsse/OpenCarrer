@@ -2,11 +2,14 @@ import Link from "next/link";
 import { FlowDiagram } from "@/components/dashboard/flow-diagram";
 import { DashboardFilters } from "@/components/dashboard/filters";
 import { Onboarding } from "@/components/dashboard/onboarding";
+import { Today } from "@/components/dashboard/today";
 import { StatRow } from "@/components/dashboard/stat-row";
 import { PageHeader } from "@/components/layout/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireUser } from "@/lib/auth/session";
+import { sweepNoResponse } from "@/lib/data/applications";
 import { getOnboarding } from "@/lib/data/onboarding";
+import { todayActions } from "@/lib/data/today";
 import { loadApplications, PERIODS, type KindFilter, type PeriodKey } from "@/lib/data/dashboard";
 import { getHiddenWidgets } from "@/lib/data/settings";
 import { hasDemoData } from "@/lib/demo/seed";
@@ -24,14 +27,16 @@ export default async function DashboardPage({
 }) {
   const user = await requireUser();
   const sp = await searchParams;
+  await sweepNoResponse(user.id);
   const period = (PERIODS.some((p) => p.key === sp.period) ? sp.period : "90d") as PeriodKey;
   const kind = (KINDS.includes(sp.kind as KindFilter) ? sp.kind : "all") as KindFilter;
 
-  const [apps, hidden, demo, steps] = await Promise.all([
+  const [apps, hidden, demo, steps, today] = await Promise.all([
     loadApplications(user.id, period, kind),
     getHiddenWidgets(user.id),
     hasDemoData(user.id),
     getOnboarding(user.id),
+    todayActions(user.id, new Date()),
   ]);
   const onboardingDone = steps.filter((s) => !s.optional).every((s) => s.done);
   const stats = computeStats(apps);
@@ -49,6 +54,7 @@ export default async function DashboardPage({
       />
 
       {!onboardingDone && <Onboarding steps={steps} />}
+      {!demo && <Today a={today} />}
 
       {demo && (
         <div className="mb-8 flex items-center justify-between rounded-md bg-warning/10 px-4 py-2.5 text-sm">

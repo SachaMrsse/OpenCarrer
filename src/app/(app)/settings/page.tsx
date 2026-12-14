@@ -1,3 +1,5 @@
+import { googleRedirectUri } from "@/lib/email/google";
+import { microsoftRedirectUri } from "@/lib/email/microsoft";
 import Link from "next/link";
 import { IntegrationCard } from "@/components/settings/integration-card";
 import { Button } from "@/components/ui/button";
@@ -21,7 +23,11 @@ const GROUPS: { title: string; need: string; ids: IntegrationId[] }[] = [
   },
   { title: "Recherche web", need: "Trouve des entreprises, des offres et lit leurs sites.", ids: ["exa"] },
   { title: "Emails professionnels", need: "Trouve et vérifie l'email des recruteurs et dirigeants.", ids: ["hunter"] },
-  { title: "Boîte mail", need: "Reçoit les brouillons prêts à envoyer, avec ton CV.", ids: ["outlook", "email"] },
+  {
+    title: "Boîte mail",
+    need: "Reçoit les brouillons prêts à envoyer, avec ton CV.",
+    ids: ["gmail", "outlook", "email"],
+  },
   { title: "Agents", need: "Fait travailler tes agents OpenClaw sur des listes entières.", ids: ["openclaw"] },
 ];
 
@@ -29,7 +35,6 @@ const GROUPS: { title: string; need: string; ids: IntegrationId[] }[] = [
 function nextStep(
   title: string,
   items: { def: IntegrationDefinition; view: IntegrationView }[],
-  msReady: boolean,
 ): { done: boolean; text: string } {
   const on = items.find((x) => x.view.status === "connected");
   if (on) {
@@ -44,9 +49,9 @@ function nextStep(
     "Intelligence artificielle": "Colle une clé Anthropic, OpenAI ou Gemini.",
     "Recherche web": "Colle ta clé Exa (exa.ai).",
     "Emails professionnels": "Colle ta clé Hunter (hunter.io/api-keys).",
-    "Boîte mail": msReady
-      ? "Connecte Outlook en un clic, ou Gmail avec un mot de passe d'application."
-      : "Connecte Gmail avec un mot de passe d'application.",
+    "Boîte mail": items.some((x) => x.def.oauth?.ready())
+      ? "Connecte Gmail ou Outlook en un clic."
+      : "Gmail en un clic demande une app Google (étapes ci-dessous), sinon un mot de passe d'application.",
     Agents: "Optionnel : colle le token de ton gateway OpenClaw.",
   };
   return { done: false, text: hints[title] ?? "À connecter." };
@@ -61,8 +66,10 @@ const DOT: Record<string, string> = {
 };
 
 const OAUTH_ERRORS: Record<string, string> = {
-  config: "La connexion Microsoft n'est pas configurée sur ce serveur : voir les étapes ci-dessous.",
+  config: "La connexion n'est pas encore activée sur ce serveur : voir les étapes ci-dessous.",
   state: "La connexion a expiré, recommence.",
+  scope: "Coche l'accès « Gérer les brouillons et envoyer » sur l'écran Google, sinon CarIn ne peut rien préparer.",
+  access_denied: "Tu as refusé l'accès sur l'écran de connexion.",
 };
 
 export default async function ConnectionsPage({
@@ -73,7 +80,6 @@ export default async function ConnectionsPage({
   const user = await requireUser();
   const { p: picked, err } = await searchParams;
   const cliVisible = claudeCliEnabled() && (await getOwnerId()) === user.id;
-  const msReady = Boolean(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET);
   const defs = INTEGRATIONS.filter((d) => !d.ownerOnly || cliVisible);
   const [views, aiPreference, ai] = await Promise.all([
     Promise.all(defs.map((d) => getIntegrationView(user.id, d))),
@@ -92,7 +98,7 @@ export default async function ConnectionsPage({
       </p>
       {err && (
         <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">
-          {OAUTH_ERRORS[err] ?? `Connexion Microsoft impossible : ${err}`}
+          {OAUTH_ERRORS[err] ?? `Connexion impossible : ${err}`}
         </p>
       )}
       <Card className="p-5">
@@ -101,7 +107,7 @@ export default async function ConnectionsPage({
           {GROUPS.map((g, i) => {
             const items = g.ids.map((id) => byId.get(id)).filter((x) => x !== undefined);
             if (items.length === 0) return null;
-            const step = nextStep(g.title, items, msReady);
+            const step = nextStep(g.title, items);
             return (
               <li key={g.title} className="flex items-center gap-3 py-2.5 text-sm">
                 <span
@@ -159,7 +165,7 @@ export default async function ConnectionsPage({
                         ? "Utilisée par CarIn"
                         : view.status === "connected"
                           ? "Connecté"
-                          : def.oauth && !msReady
+                          : def.oauth && !def.oauth.ready()
                             ? "Indisponible ici"
                             : "Non connecté"}
                     </span>
@@ -216,8 +222,14 @@ export default async function ConnectionsPage({
                   costNote={selected.def.costNote}
                   available={selected.def.available}
                   availableInPhase={selected.def.availableInPhase}
-                  oauth={selected.def.oauth}
-                  oauthReady={msReady}
+                  oauth={
+                    selected.def.oauth && {
+                      provider: selected.def.oauth.provider,
+                      start: selected.def.oauth.start,
+                      ready: selected.def.oauth.ready(),
+                      redirect: selected.def.id === "gmail" ? googleRedirectUri() : microsoftRedirectUri(),
+                    }
+                  }
                   view={selected.view}
                 />
               </div>

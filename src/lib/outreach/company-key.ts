@@ -14,8 +14,9 @@ export function companyKey(name: string): string {
     .trim()
     .replace(NOISE, "")
     .replace(/[^a-z0-9]+/g, "");
-  // A name made only of noise words ("France", "SA") keeps its plain form.
-  return key || name.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  // A name made only of noise words ("France", "SA") keeps its plain form; a name with no
+  // Latin letters ("腾讯") keeps itself, so two such names never share an empty key.
+  return key || name.toLowerCase().replace(/[^a-z0-9]+/g, "") || name.trim().toLowerCase();
 }
 
 export interface DedupeCandidate {
@@ -39,13 +40,30 @@ export function duplicateGroups<T extends DedupeCandidate>(rows: T[]): T[][] {
     return root;
   };
   const union = (a: string, b: string) => parent.set(find(b), find(a));
-  const seen = new Map<string, string>();
+  const seen = new Map<string, T>();
+  // Every site already in a group (by root): two sites that differ mean two companies.
+  const sites = new Map<string, Set<string>>();
+  const sitesOf = (id: string) => sites.get(find(id)) ?? new Set<string>();
+  const join = (a: string, b: string) => {
+    const merged = new Set([...sitesOf(a), ...sitesOf(b)]);
+    union(a, b);
+    sites.set(find(a), merged);
+  };
   for (const r of rows) {
-    for (const k of [`n:${companyKey(r.name)}`, r.domain ? `d:${r.domain}` : null]) {
+    if (r.domain) sites.set(r.id, new Set([r.domain]));
+    const key = companyKey(r.name);
+    for (const k of [key ? `n:${key}` : null, r.domain ? `d:${r.domain}` : null]) {
       if (!k) continue;
       const other = seen.get(k);
-      if (other) union(other, r.id);
-      else seen.set(k, r.id);
+      if (!other) {
+        seen.set(k, r);
+        continue;
+      }
+      if (find(other.id) === find(r.id)) continue;
+      const theirs = sitesOf(other.id);
+      const mine = sitesOf(r.id);
+      if (k.startsWith("n:") && [...mine].some((d) => theirs.size > 0 && !theirs.has(d))) continue;
+      join(other.id, r.id);
     }
   }
   const groups = new Map<string, T[]>();

@@ -86,7 +86,10 @@ export async function updateDraft(userId: string, id: string, v: { subject: stri
   await db
     .update(emailDrafts)
     .set({ subject: v.subject, body: v.body, toEmail: v.toEmail || null })
-    .where(and(eq(emailDrafts.userId, userId), eq(emailDrafts.id, id)));
+    // A sent (or sending) email keeps what was actually delivered.
+    .where(
+      and(eq(emailDrafts.userId, userId), eq(emailDrafts.id, id), notInArray(emailDrafts.status, ["sent", "sending"])),
+    );
 }
 
 export async function deleteDraft(userId: string, id: string) {
@@ -152,12 +155,15 @@ async function linkApplication(
       .select({ status: applications.status })
       .from(applications)
       .where(eq(applications.id, applicationId));
-    if (app && ["to_apply", "preparing", "saved", "discovered"].includes(app.status)) {
+    // Only moves forward: a draft moves "to apply" to "preparing"; only a real send means "applied".
+    const before =
+      status === "applied" ? ["to_apply", "preparing", "saved", "discovered"] : ["to_apply", "saved", "discovered"];
+    if (app && before.includes(app.status)) {
       await tx
         .update(applications)
-        .set({ status: "applied", appliedAt: sql`coalesce(${applications.appliedAt}, now())` })
+        .set(status === "applied" ? { status, appliedAt: sql`coalesce(${applications.appliedAt}, now())` } : { status })
         .where(eq(applications.id, applicationId));
-      await tx.insert(applicationEvents).values({ userId, applicationId, fromStatus: app.status, toStatus: "applied" });
+      await tx.insert(applicationEvents).values({ userId, applicationId, fromStatus: app.status, toStatus: status });
     }
   }
   return applicationId;

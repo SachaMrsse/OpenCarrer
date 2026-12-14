@@ -29,6 +29,7 @@ export async function getOnboarding(userId: string): Promise<OnboardingStep[]> {
           "anthropic",
           "openai",
           "gemini",
+          "gmail",
           "outlook",
           "email",
           "exa",
@@ -78,8 +79,8 @@ export async function getOnboarding(userId: string): Promise<OnboardingStep[]> {
       id: "email",
       label: "Connecte ta boîte mail",
       hint: "Pour préparer les brouillons de candidature.",
-      href: "/settings?p=outlook",
-      done: has("email") || has("outlook"),
+      href: "/settings?p=gmail",
+      done: has("gmail") || has("email") || has("outlook"),
     },
     {
       id: "exa",

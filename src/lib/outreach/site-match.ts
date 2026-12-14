@@ -12,7 +12,10 @@ export function siteMatches(name: string, domain: string): boolean {
   // The registrable label: "fr.mistral.ai" -> "mistral", "kyutai.org" -> "kyutai".
   const parts = domain.split(".");
   const label = parts[Math.max(0, parts.length - 2)].replace(/[^a-z0-9]/g, "");
-  if (key.length < 2 || label.length < 3) return false;
+  if (key.length < 2) return false;
+  // Short names ("EY", "HP", "Axa") only match their exact label: "keyrus" is not EY.
+  if (key.length < 4) return label === key;
+  if (label.length < 3) return false;
   if (label.includes(key)) return true;
   // "mistral" for "Mistral AI": the label must be a long enough part of the name, from its start.
   if (key.startsWith(label) && label.length >= 4) return true;

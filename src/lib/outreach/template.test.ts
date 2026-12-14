@@ -36,3 +36,11 @@ describe("outreach template", () => {
     expect(parseHook("rien")).toEqual({ objet: "", accroche: "" });
   });
 });
+
+describe("firstName from stored names", () => {
+  it("ignores address parts stored as names", () => {
+    expect(firstName("rh")).toBe("");
+    expect(firstName("jean.dupont")).toBe("");
+    expect(firstName("Jean Dupont")).toBe("Jean");
+  });
+});

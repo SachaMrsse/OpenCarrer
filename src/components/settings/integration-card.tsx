@@ -28,10 +28,14 @@ export interface IntegrationCardProps {
   costNote?: string;
   available: boolean;
   availableInPhase?: number;
-  /** Connected through an OAuth redirect (Microsoft) instead of a pasted key. */
-  oauth?: boolean;
-  /** False when the server has no OAuth app configured (Microsoft client id and secret). */
-  oauthReady?: boolean;
+  /** Connected through an OAuth redirect (Google, Microsoft) instead of a pasted key. */
+  oauth?: {
+    provider: "Google" | "Microsoft";
+    start: string;
+    /** False when the server has no OAuth app yet (client id and secret). */
+    ready: boolean;
+    redirect: string;
+  };
   view: {
     status: IntegrationStatus;
     source: "user" | "env" | null;
@@ -103,19 +107,11 @@ export function IntegrationCard(p: IntegrationCardProps) {
         </div>
       )}
 
-      {p.available && p.oauth && p.oauthReady === false && (
-        <div className="mt-4 max-w-xl rounded-lg border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
-          <p className="font-medium text-foreground">Pas encore activé sur cette installation.</p>
-          <p className="mt-1">
-            Microsoft exige que la personne qui héberge CarIn crée d&apos;abord une app gratuite sur
-            entra.microsoft.com, puis ajoute MICROSOFT_CLIENT_ID et MICROSOFT_CLIENT_SECRET au serveur (étapes dans
-            docs/integrations.md). Les boîtes d&apos;école ou d&apos;entreprise bloquent souvent ce type d&apos;app : le
-            plus simple est de connecter une adresse Gmail.
-          </p>
-        </div>
+      {p.available && p.oauth && !p.oauth.ready && (
+        <OAuthSetup provider={p.oauth.provider} redirect={p.oauth.redirect} />
       )}
 
-      {p.available && p.oauth && p.oauthReady !== false && (
+      {p.available && p.oauth?.ready && (
         <div className="mt-4 space-y-3">
           {p.view.config.user && p.view.source === "user" && (
             <p className="text-sm">
@@ -123,8 +119,10 @@ export function IntegrationCard(p: IntegrationCardProps) {
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <a href="/api/oauth/microsoft/start" className={buttonVariants({ variant: "ink", size: "sm" })}>
-              {p.view.source === "user" ? "Reconnecter avec Microsoft" : "Se connecter avec Microsoft"}
+            <a href={p.oauth.start} className={buttonVariants({ variant: "ink", size: "sm" })}>
+              {p.view.source === "user"
+                ? `Reconnecter avec ${p.oauth.provider}`
+                : `Se connecter avec ${p.oauth.provider}`}
             </a>
             {p.view.source === "user" && (
               <>
@@ -251,6 +249,49 @@ export function IntegrationCard(p: IntegrationCardProps) {
           )}
         </form>
       )}
+    </div>
+  );
+}
+
+/** One-time steps for whoever hosts CarIn: create the OAuth app, then restart. */
+function OAuthSetup({ provider, redirect }: { provider: "Google" | "Microsoft"; redirect: string }) {
+  const google = provider === "Google";
+  return (
+    <div className="mt-4 max-w-xl rounded-lg border border-border bg-muted/50 p-4 text-sm">
+      <p className="font-medium">Une seule fois : créer l&apos;app {provider} de ton CarIn (5 minutes, gratuit)</p>
+      <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-muted-foreground">
+        {google ? (
+          <>
+            <li>
+              Ouvre console.cloud.google.com, crée un projet « CarIn », puis active l&apos;API <b>Gmail API</b>.
+            </li>
+            <li>
+              Écran de consentement OAuth (Google Auth Platform) : type <b>Externe</b>, ajoute ton adresse dans{" "}
+              <b>Utilisateurs test</b>.
+            </li>
+            <li>
+              Identifiants : <b>Créer un ID client OAuth</b>, type <b>Application Web</b>.
+            </li>
+          </>
+        ) : (
+          <li>
+            Ouvre entra.microsoft.com, App registrations, New registration (comptes personnels et professionnels).
+          </li>
+        )}
+        <li>
+          URI de redirection autorisée :{" "}
+          <code className="rounded bg-surface px-1 py-0.5 font-mono text-[11px] text-foreground select-all">
+            {redirect}
+          </code>
+        </li>
+        <li>
+          Colle l&apos;ID et le secret dans le fichier <code className="font-mono">.env.local</code> (
+          <code className="font-mono">
+            {google ? "GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET" : "MICROSOFT_CLIENT_ID / MICROSOFT_CLIENT_SECRET"}
+          </code>
+          ), puis relance CarIn.
+        </li>
+      </ol>
     </div>
   );
 }

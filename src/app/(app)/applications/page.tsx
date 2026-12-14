@@ -9,15 +9,28 @@ import { Input, Select } from "@/components/ui/input";
 import { FileInput } from "@/components/ui/file-input";
 import { Tabs } from "@/components/ui/tabs";
 import { requireUser } from "@/lib/auth/session";
-import { listApplications } from "@/lib/data/applications";
+import { listApplications, sweepNoResponse } from "@/lib/data/applications";
 import { db, schema } from "@/lib/db";
 import { STATUS_LABELS, STATUS_ORDER } from "@/lib/stats/labels";
+import { LANES, laneOf, type LaneId } from "@/lib/stats/pipeline";
 import { createApplicationAction, importApplicationsAction } from "./actions";
 
-export default async function ApplicationsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+export default async function ApplicationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; lane?: string }>;
+}) {
   const user = await requireUser();
-  const { view } = await searchParams;
+  await sweepNoResponse(user.id);
+  const { view, lane: laneParam } = await searchParams;
   const board = view === "pipeline" || view === "kanban";
+  const lane = LANES.some((l) => l.id === laneParam) ? (laneParam as LaneId) : null;
+  const laneHref = (l: LaneId | null) => {
+    const q = new URLSearchParams();
+    if (board) q.set("view", "pipeline");
+    if (l) q.set("lane", l);
+    return `/applications${q.size ? `?${q}` : ""}`;
+  };
   const [apps, [profile]] = await Promise.all([
     listApplications(user.id, "job"),
     db
@@ -25,6 +38,8 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
       .from(schema.profiles)
       .where(eq(schema.profiles.userId, user.id)),
   ]);
+  const now = new Date();
+  const shown = lane ? apps.filter((a) => laneOf(a.status) === lane) : apps;
   const defaultQuery = profile
     ? `stage ${profile.roles[0] ?? ""} ${profile.places[0] ?? ""}`.replace(/\s+/g, " ").trim()
     : "";
@@ -38,13 +53,13 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
         actions={<ExportLink type="all" label="Tout exporter (Excel)" />}
       />
       <div className="mb-8 grid gap-4 lg:grid-cols-3">
-        <details className="rounded-lg border border-border p-4" open={apps.length === 0}>
+        <details className="rounded-xl border border-border bg-surface p-4 shadow-paper" open={apps.length === 0}>
           <summary className="cursor-pointer text-sm font-medium">Chercher des offres (Exa)</summary>
           <div className="mt-4">
             <JobSearch defaultQuery={defaultQuery} />
           </div>
         </details>
-        <details className="rounded-lg border border-border p-4">
+        <details className="rounded-xl border border-border bg-surface p-4 shadow-paper">
           <summary className="cursor-pointer text-sm font-medium">Ajouter une candidature</summary>
           <ActionForm action={createApplicationAction} submit="Ajouter" className="mt-4" hidden={{ kind: "job" }}>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -69,7 +84,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
             </div>
           </ActionForm>
         </details>
-        <details className="rounded-lg border border-border p-4">
+        <details className="rounded-xl border border-border bg-surface p-4 shadow-paper">
           <summary className="cursor-pointer text-sm font-medium">Importer mon fichier de suivi</summary>
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
             Excel ou CSV. Colonnes reconnues : Entreprise, Poste, Type (offre ou spontanée), Statut, Date d&apos;envoi,
@@ -81,10 +96,15 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
         </details>
       </div>
 
-      <PipelineSummary apps={apps} />
+      <PipelineSummary apps={apps} hrefFor={laneHref} active={lane} />
       <Tabs
         items={[
-          { href: "/applications", label: "Tableau", count: apps.length, active: !board },
+          {
+            href: `/applications${lane ? `?lane=${lane}` : ""}`,
+            label: "Tableau",
+            count: shown.length,
+            active: !board,
+          },
           { href: "/applications?view=pipeline", label: "Pipeline", active: board },
         ]}
       />
@@ -94,9 +114,11 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
           Cherche des offres avec Exa, ajoute-en une, ou importe ton fichier de suivi Excel.
         </EmptyState>
       ) : board ? (
-        <PipelineBoard apps={apps} />
+        <PipelineBoard apps={apps} now={now} />
+      ) : shown.length === 0 ? (
+        <EmptyState title="Aucune candidature à ce stade" />
       ) : (
-        <ApplicationTable apps={apps} />
+        <ApplicationTable apps={shown} />
       )}
     </>
   );

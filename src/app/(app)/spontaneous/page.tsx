@@ -12,8 +12,8 @@ import { TargetTable } from "@/components/spontaneous/target-table";
 import { EmptyState } from "@/components/ui/card";
 import { Tabs } from "@/components/ui/tabs";
 import { requireUser } from "@/lib/auth/session";
-import { listApplications } from "@/lib/data/applications";
-import { spontaneousTargets } from "@/lib/data/companies";
+import { listApplications, sweepNoResponse } from "@/lib/data/applications";
+import { isSendable, spontaneousTargets } from "@/lib/data/companies";
 import { db, schema } from "@/lib/db";
 import { ready } from "@/lib/outreach/enrich";
 import { matchesFilters, type TargetFilters as Filters } from "@/lib/outreach/targets";
@@ -41,6 +41,7 @@ type Search = Filters & { view?: string };
 export default async function SpontaneousPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const sp = await searchParams;
+  await sweepNoResponse(user.id);
   const view = sp.view === "suivi" || sp.view === "envoi" ? sp.view : "cibles";
   const [[profile], targets, apps, hunter] = await Promise.all([
     db
@@ -66,26 +67,18 @@ export default async function SpontaneousPage({ searchParams }: { searchParams: 
   };
   const shown = targets.filter((t) => matchesFilters(t, filters));
   // Ready to write to: someone with a usable address, nothing sent or drafted yet, not skipped.
-  const sendable = shown
-    .filter(
-      (t) =>
-        t.contact?.email &&
-        t.contact.emailStatus !== "invalid" &&
-        (!t.application || t.application.status === "to_apply") &&
-        !t.tags.includes("outreach-skip"),
-    )
-    .map((t) => ({
-      companyId: t.id,
-      name: t.name,
-      tier: t.tier,
-      priority: t.priority,
-      contactId: t.contact!.id,
-      fullName: t.contact!.fullName,
-      title: t.contact!.title,
-      email: t.contact!.email!,
-      emailStatus: t.contact!.emailStatus,
-      linkedinUrl: t.contact!.linkedinUrl,
-    }));
+  const sendable = shown.filter(isSendable).map((t) => ({
+    companyId: t.id,
+    name: t.name,
+    tier: t.tier,
+    priority: t.priority,
+    contactId: t.contact!.id,
+    fullName: t.contact!.fullName,
+    title: t.contact!.title,
+    email: t.contact!.email!,
+    emailStatus: t.contact!.emailStatus,
+    linkedinUrl: t.contact!.linkedinUrl,
+  }));
   const tierHref = (id: string) => {
     const next = new URLSearchParams(Object.entries(sp).filter(([, v]) => typeof v === "string") as [string, string][]);
     if (sp.tier === id) next.delete("tier");
@@ -110,63 +103,67 @@ export default async function SpontaneousPage({ searchParams }: { searchParams: 
         actions={<ExportLink type="all" label="Exporter (Excel)" />}
       />
 
-      {targets.length > 0 && (
-        <section className="mb-10" aria-label="Catégories">
-          <p className="eyebrow mb-4">Choisis ta catégorie</p>
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-            {TIERS.map((t, i) => {
-              const mine = targets.filter((x) => x.tier === t.id);
-              const withMail = mine.filter((x) => x.emails > 0).length;
-              const sent = mine.filter((x) => x.application && x.application.status !== "preparing").length;
-              return (
-                <FolderCard
-                  key={t.id}
-                  href={tierHref(t.id)}
-                  active={sp.tier === t.id}
-                  title={t.label}
-                  cover={t.cover}
-                  tone={i}
-                  points={[t.hint]}
-                  status={sp.tier === t.id ? "Filtre actif" : undefined}
-                  stats={`${mine.length} · ${withMail} mails · ${sent} envoyées`}
-                  cta={sp.tier === t.id ? "Tout afficher" : "Filtrer"}
-                />
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      <div className="mb-6">
-        <ImportList />
-      </div>
-      <div className="mb-10 grid gap-4 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-surface p-5 shadow-paper">
-          <p className="eyebrow">01 · Trouver les décideurs</p>
-          <div className="mt-3">
-            <EnrichPanel queues={queues} hunter={Boolean(hunter)} />
-          </div>
-        </section>
-        <section className="rounded-xl border border-border bg-surface p-5 shadow-paper">
-          <p className="eyebrow">02 · Découvrir d&apos;autres entreprises</p>
-          <div className="mt-3">
-            <DiscoverPanel suggestions={suggestions(profile)} />
-          </div>
-        </section>
-      </div>
-
       <Tabs
         items={[
-          { href: "/spontaneous", label: "Cibles", count: targets.length, active: view === "cibles" },
-          { href: "/spontaneous?view=envoi", label: "À envoyer", count: sendable.length, active: view === "envoi" },
+          { href: "/spontaneous", label: "1 · Cibles", count: targets.length, active: view === "cibles" },
+          { href: "/spontaneous?view=envoi", label: "2 · À envoyer", count: sendable.length, active: view === "envoi" },
           {
             href: "/spontaneous?view=suivi",
-            label: toFollowUp ? `Suivi · ${toFollowUp} à relancer` : "Suivi",
+            label: toFollowUp ? `3 · Suivi · ${toFollowUp} à relancer` : "3 · Suivi",
             count: apps.length,
             active: view === "suivi",
           },
         ]}
       />
+
+      {view === "cibles" && (
+        <>
+          {targets.length > 0 && (
+            <section className="mb-10" aria-label="Catégories">
+              <p className="eyebrow mb-4">Choisis ta catégorie</p>
+              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                {TIERS.map((t, i) => {
+                  const mine = targets.filter((x) => x.tier === t.id);
+                  const withMail = mine.filter((x) => x.emails > 0).length;
+                  const sent = mine.filter((x) => x.application && x.application.status !== "preparing").length;
+                  return (
+                    <FolderCard
+                      key={t.id}
+                      href={tierHref(t.id)}
+                      active={sp.tier === t.id}
+                      title={t.label}
+                      cover={t.cover}
+                      tone={i}
+                      points={[t.hint]}
+                      status={sp.tier === t.id ? "Filtre actif" : undefined}
+                      stats={`${mine.length} · ${withMail} mails · ${sent} envoyées`}
+                      cta={sp.tier === t.id ? "Tout afficher" : "Filtrer"}
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          <div className="mb-6">
+            <ImportList />
+          </div>
+          <div className="mb-10 grid gap-4 lg:grid-cols-2">
+            <section className="rounded-xl border border-border bg-surface p-5 shadow-paper">
+              <p className="eyebrow">01 · Trouver les décideurs</p>
+              <div className="mt-3">
+                <EnrichPanel queues={queues} hunter={Boolean(hunter)} />
+              </div>
+            </section>
+            <section className="rounded-xl border border-border bg-surface p-5 shadow-paper">
+              <p className="eyebrow">02 · Découvrir d&apos;autres entreprises</p>
+              <div className="mt-3">
+                <DiscoverPanel suggestions={suggestions(profile)} />
+              </div>
+            </section>
+          </div>
+        </>
+      )}
 
       {view === "cibles" &&
         (targets.length === 0 ? (
@@ -222,7 +219,7 @@ export default async function SpontaneousPage({ searchParams }: { searchParams: 
               quand le mail est parti : CarIn calcule la relance à J+7.
             </EmptyState>
           ) : (
-            <PipelineBoard apps={apps} />
+            <PipelineBoard apps={apps} now={now} />
           )}
         </>
       )}
