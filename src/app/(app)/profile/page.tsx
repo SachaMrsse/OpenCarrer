@@ -17,6 +17,7 @@ export default async function ProfilePage() {
   const values: ProfileValues = {
     headline: p?.headline ?? "",
     summary: p?.summary ?? "",
+    background: p?.background ?? "",
     location: p?.location ?? "",
     phone: p?.phone ?? "",
     professionalEmail: p?.professionalEmail ?? "",

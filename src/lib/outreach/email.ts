@@ -4,7 +4,7 @@ import { resolveAI } from "@/lib/ai/resolve";
 import { getCompany } from "@/lib/data/companies";
 import { getDefaultResume, pickResume } from "@/lib/data/resumes";
 import { db, schema } from "@/lib/db";
-import { createDraft } from "@/lib/email/imap";
+import { connectionFrom, createDraft } from "@/lib/email/imap";
 import { MissingIntegrationError, requireCredential } from "@/lib/integrations/credentials";
 import { readStoredFile } from "@/lib/storage";
 import { buildSystemPrompt, buildUserPrompt, parseEmail, type Language } from "./prompt";
@@ -54,7 +54,8 @@ export async function generateOutreachEmail(
             email: profile?.professionalEmail ?? me?.email,
             linkedinUrl: profile?.linkedinUrl,
             websiteUrl: profile?.websiteUrl,
-            cvText: resume?.extractedText,
+            // The structured background is shorter than the raw PDF text: fewer tokens.
+            cvText: profile?.background || resume?.extractedText,
           },
           company,
           { fullName: contact?.fullName, title: contact?.title },
@@ -110,15 +111,12 @@ export async function saveDraftToMailbox(userId: string, id: string) {
     : await getDefaultResume(userId);
   const attachments = resume ? [{ filename: resume.fileName, content: await readStoredFile(resume.storagePath) }] : [];
 
-  const folder = await createDraft(
-    {
-      host: cred.config.host || "imap.gmail.com",
-      port: Number(cred.config.port) || 993,
-      user: cred.config.user,
-      password: cred.secret!,
-    },
-    { to: draft.toEmail, subject: draft.subject, text: draft.body, attachments },
-  );
+  const folder = await createDraft(connectionFrom(cred.config, cred.secret!), {
+    to: draft.toEmail,
+    subject: draft.subject,
+    text: draft.body,
+    attachments,
+  });
 
   await db.transaction(async (tx) => {
     let applicationId = draft.applicationId;

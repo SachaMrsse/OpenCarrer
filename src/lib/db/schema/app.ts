@@ -64,6 +64,9 @@ export const profiles = pgTable("profiles", {
     .references(() => user.id, { onDelete: "cascade" }),
   headline: text("headline"),
   summary: text("summary"),
+  // Detailed background (experiences, projects, education) in plain text/markdown.
+  // The AI reads this instead of the full CV text, which keeps prompts small.
+  background: text("background"),
   location: text("location"),
   // Places where the user wants to work (several allowed).
   targetLocations: text("target_locations")

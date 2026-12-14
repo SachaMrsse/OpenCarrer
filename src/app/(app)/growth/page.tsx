@@ -1,6 +1,6 @@
 import { ModulePlaceholder } from "@/components/layout/module-placeholder";
-import { NAV } from "@/lib/navigation";
+import { UPCOMING } from "@/lib/navigation";
 
 export default function Page() {
-  return <ModulePlaceholder item={NAV.find((n) => n.href === "/growth")!} />;
+  return <ModulePlaceholder item={UPCOMING.find((n) => n.href === "/growth")!} />;
 }

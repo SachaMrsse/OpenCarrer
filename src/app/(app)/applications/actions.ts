@@ -7,9 +7,12 @@ import { requireUser } from "@/lib/auth/session";
 import {
   createApplication,
   deleteApplication,
+  importApplications,
   setApplicationStatus,
   updateApplicationNotes,
 } from "@/lib/data/applications";
+import { detectAppColumns, toAppRows } from "@/lib/import/applications";
+import { parseSpreadsheet } from "@/lib/import/parse";
 import { searchJobs, type JobHit } from "@/lib/outreach/discover";
 import { STATUS_ORDER } from "@/components/applications/status-select";
 import type { Status } from "@/lib/stats/funnel";
@@ -84,4 +87,21 @@ export async function searchJobsAction(_prev: JobSearchState, form: FormData): P
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "Erreur.", hits: [], query };
   }
+}
+
+export async function importApplicationsAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  return attempt(async () => {
+    const file = form.get("file");
+    if (!(file instanceof File) || file.size === 0) throw new Error("Choisis un fichier .xlsx ou .csv.");
+    const sheet = await parseSpreadsheet(file);
+    const cols = detectAppColumns(sheet.headers);
+    if (cols.company === undefined)
+      throw new Error("Colonne « Entreprise » introuvable. Vérifie la première ligne du fichier.");
+    const rows = toAppRows(sheet.rows, cols);
+    if (rows.length === 0) throw new Error("Aucune ligne avec une entreprise et un poste.");
+    const { created, duplicates } = await importApplications(user.id, rows);
+    refresh();
+    return `${created} candidature${created > 1 ? "s" : ""} importée${created > 1 ? "s" : ""}${duplicates ? `, ${duplicates} déjà présente${duplicates > 1 ? "s" : ""}` : ""}.`;
+  });
 }

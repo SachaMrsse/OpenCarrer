@@ -26,6 +26,7 @@ const optionalEmail = z.union([z.literal(""), z.email()]);
 const ProfileSchema = z.object({
   headline: z.string().max(200),
   summary: z.string().max(4000),
+  background: z.string().max(20000).default(""),
   location: z.string().max(200),
   phone: z.string().max(40),
   professionalEmail: optionalEmail,
@@ -51,6 +52,7 @@ export async function saveProfileAction(_prev: ActionResult, form: FormData): Pr
     ...v,
     headline: v.headline || null,
     summary: v.summary || null,
+    background: v.background || null,
     location: v.location || null,
     phone: v.phone || null,
     professionalEmail: v.professionalEmail || null,

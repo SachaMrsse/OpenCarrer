@@ -7,5 +7,5 @@
 | 3. Discovery  | Exa company search, company intelligence, contact discovery with confidence                                                           | Done                                   |
 | 4. Outreach   | IMAP drafts (connection done), personalized emails, CV attachment, reply detection, follow-ups                                        | Started                                |
 | 5. Jobs       | Offer search/import, matching score, application prep                                                                                 | Done (Exa search; matching score next) |
-| 6. OpenClaw   | Agent API for skills, Career Manager chat, approvals                                                                                  |                                        |
+| 6. OpenClaw   | Assistant (targeted CV, letter, email, LinkedIn note, form answer) done; agent API for skills, approvals                              | Started                                |
 | 7. Growth     | CV import and analysis, LinkedIn, goals, roadmap                                                                                      |                                        |

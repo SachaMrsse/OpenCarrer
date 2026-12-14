@@ -2,7 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { anthropicProvider } from "@/lib/ai/providers/anthropic";
 import { claudeCliEnabled, runClaudeCli } from "@/lib/ai/providers/claude-cli";
-import { EMAIL_PRESETS, verifyEmail } from "@/lib/email/imap";
+import { connectionFrom, EMAIL_PRESETS, verifyEmail } from "@/lib/email/imap";
 import { openaiProvider } from "@/lib/ai/providers/openai";
 import { verifyOpenClaw } from "@/lib/openclaw/client";
 import { HunterError, hunterAccount } from "@/lib/contacts/hunter";
@@ -276,20 +276,15 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     ],
     setup: [
       EMAIL_PRESETS.gmail.help,
-      "Garde imap.gmail.com et le port 993 pour Gmail.",
-      EMAIL_PRESETS.outlook.help + " Serveur : " + EMAIL_PRESETS.outlook.host + ".",
-      EMAIL_PRESETS.icloud.help + " Serveur : " + EMAIL_PRESETS.icloud.host + ".",
+      "Le serveur est déduit de ton adresse (Gmail, iCloud). Change-le seulement pour un autre fournisseur (Fastmail, OVH, Infomaniak…).",
+      EMAIL_PRESETS.icloud.help,
+      EMAIL_PRESETS.outlook.help,
     ],
     costNote: "Le mot de passe d'application est chiffré et révocable à tout moment depuis ton compte mail.",
     available: true,
     async verify(cred) {
       if (!cred.config.user) return { status: "connection_error", message: "Renseigne ton adresse email." };
-      return verifyEmail({
-        host: cred.config.host || "imap.gmail.com",
-        port: Number(cred.config.port) || 993,
-        user: cred.config.user,
-        password: cred.secret!,
-      });
+      return verifyEmail(connectionFrom(cred.config, cred.secret!));
     },
   },
 ];

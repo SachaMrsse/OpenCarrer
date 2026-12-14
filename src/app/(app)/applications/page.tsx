@@ -4,16 +4,18 @@ import { eq } from "drizzle-orm";
 import { DeleteApplicationButton } from "@/components/applications/delete-button";
 import { JobSearch } from "@/components/applications/job-search";
 import { STATUS_ORDER, StatusSelect } from "@/components/applications/status-select";
+import { ExportLink } from "@/components/crm/export-link";
 import { PageHeader } from "@/components/layout/page-header";
 import { ActionForm } from "@/components/ui/action-form";
-import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/card";
+import { Input, Select } from "@/components/ui/input";
+import { Tabs } from "@/components/ui/tabs";
 import { requireUser } from "@/lib/auth/session";
 import { listApplications } from "@/lib/data/applications";
 import { db, schema } from "@/lib/db";
 import type { Status } from "@/lib/stats/funnel";
 import { STATUS_LABELS } from "@/lib/stats/labels";
-import { cn } from "@/lib/utils";
-import { createApplicationAction, setStatusAction } from "./actions";
+import { createApplicationAction, importApplicationsAction, setStatusAction } from "./actions";
 
 const COLUMNS: { label: string; statuses: Status[] }[] = [
   { label: "À postuler", statuses: ["discovered", "saved", "to_apply", "preparing"] },
@@ -39,19 +41,15 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   const defaultQuery = profile
     ? `stage ${profile.roles[0] ?? ""} ${profile.places[0] ?? ""}`.replace(/\s+/g, " ").trim()
     : "";
-  const tab = (active: boolean) =>
-    cn(
-      "border-b-2 pb-2 text-sm",
-      active ? "border-foreground font-medium" : "border-transparent text-muted-foreground",
-    );
 
   return (
     <>
       <PageHeader
         title="Candidatures"
         description="Les candidatures à des offres publiées. Tu fais évoluer chaque statut ; l'historique alimente le dashboard."
+        actions={<ExportLink type="all" label="Tout exporter (Excel)" />}
       />
-      <div className="mb-8 grid gap-4 lg:grid-cols-2">
+      <div className="mb-8 grid gap-4 lg:grid-cols-3">
         <details className="rounded-lg border border-border p-4" open={apps.length === 0}>
           <summary className="cursor-pointer text-sm font-medium">Chercher des offres (Exa)</summary>
           <div className="mt-4">
@@ -73,36 +71,47 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
               <Input name="companyWebsite" placeholder="Site de l'entreprise" aria-label="Site de l'entreprise" />
               <Input name="sourceUrl" placeholder="Lien de l'offre (https://…)" aria-label="Lien de l'offre" />
               <Input name="source" placeholder="Plateforme (LinkedIn, WTTJ…)" aria-label="Plateforme" />
-              <select
-                name="status"
-                defaultValue="saved"
-                aria-label="Statut"
-                className="h-9 rounded-md border border-border bg-surface px-2 text-sm"
-              >
+              <Select name="status" defaultValue="saved" aria-label="Statut">
                 {STATUS_ORDER.map((s) => (
                   <option key={s} value={s}>
                     {STATUS_LABELS[s]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
+          </ActionForm>
+        </details>
+        <details className="rounded-lg border border-border p-4">
+          <summary className="cursor-pointer text-sm font-medium">Importer mon fichier de suivi</summary>
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+            Excel ou CSV. Colonnes reconnues : Entreprise, Poste, Type (offre ou spontanée), Statut, Date d&apos;envoi,
+            Lien, Notes. Les lignes déjà présentes sont ignorées.
+          </p>
+          <ActionForm action={importApplicationsAction} submit="Importer" pendingLabel="Import…" className="mt-3">
+            <input
+              type="file"
+              name="file"
+              accept=".xlsx,.csv"
+              required
+              aria-label="Fichier de suivi"
+              className="block w-full text-xs file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-xs"
+            />
           </ActionForm>
         </details>
       </div>
 
-      <div className="mb-4 flex gap-6 border-b border-border">
-        <Link href="/applications" className={tab(!kanban)}>
-          Tableau ({apps.length})
-        </Link>
-        <Link href="/applications?view=kanban" className={tab(kanban)}>
-          Kanban
-        </Link>
-      </div>
+      <Tabs
+        className="mb-4"
+        items={[
+          { href: "/applications", label: "Tableau", count: apps.length, active: !kanban },
+          { href: "/applications?view=kanban", label: "Kanban", active: kanban },
+        ]}
+      />
 
       {apps.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground">
-          Aucune candidature : cherche des offres ou ajoute-en une ci-dessus.
-        </p>
+        <EmptyState title="Aucune candidature pour l'instant">
+          Cherche des offres avec Exa, ajoute-en une, ou importe ton fichier de suivi Excel.
+        </EmptyState>
       ) : kanban ? (
         <div className="grid gap-4 overflow-x-auto md:grid-cols-5">
           {COLUMNS.map((col) => {

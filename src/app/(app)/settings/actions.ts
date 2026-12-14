@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { setAIPreference, setHiddenWidgets, WIDGETS } from "@/lib/data/settings";
-import { createDraft } from "@/lib/email/imap";
+import { connectionFrom, createDraft } from "@/lib/email/imap";
 import { deleteCredential, resolveCredential, saveCredential, verifyIntegration } from "@/lib/integrations/credentials";
 import { getIntegration } from "@/lib/integrations/registry";
 
@@ -85,14 +85,11 @@ export async function createTestDraftAction(): Promise<ActionResult> {
   if (!cred.secret || !cred.config.user) return { ok: false, message: "Connecte d'abord ta boîte mail." };
   // host/user come from the same source as the secret (see resolveCredential).
   try {
-    const folder = await createDraft(
-      { host: cred.config.host, port: Number(cred.config.port) || 993, user: cred.config.user, password: cred.secret },
-      {
-        to: cred.config.user,
-        subject: "Career OS : brouillon de test",
-        text: "Ce brouillon a été créé par Career OS pour vérifier la connexion. Tu peux le supprimer.",
-      },
-    );
+    const folder = await createDraft(connectionFrom(cred.config, cred.secret), {
+      to: cred.config.user,
+      subject: "Career OS : brouillon de test",
+      text: "Ce brouillon a été créé par Career OS pour vérifier la connexion. Tu peux le supprimer.",
+    });
     return { ok: true, message: `Brouillon de test créé dans « ${folder} ». Rien n'a été envoyé.` };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "Échec de la création du brouillon." };

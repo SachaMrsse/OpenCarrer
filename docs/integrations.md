@@ -35,11 +35,14 @@ API keys, billed per token by the provider. OpenAI-compatible local servers (Oll
 Career OS creates **drafts** in your mailbox (IMAP `APPEND` to the Drafts folder) and will read the inbox to
 detect replies. It never sends: you review and send from your mail app.
 
-| Provider | IMAP server                 | App password                                                        |
-| -------- | --------------------------- | ------------------------------------------------------------------- |
-| Gmail    | `imap.gmail.com:993`        | Turn on 2-Step Verification, then myaccount.google.com/apppasswords |
-| Outlook  | `outlook.office365.com:993` | account.microsoft.com > Security                                    |
-| iCloud   | `imap.mail.me.com:993`      | account.apple.com > App-Specific Passwords                          |
+| Provider | IMAP server            | App password                                                        |
+| -------- | ---------------------- | ------------------------------------------------------------------- |
+| Gmail    | `imap.gmail.com:993`   | Turn on 2-Step Verification, then myaccount.google.com/apppasswords |
+| iCloud   | `imap.mail.me.com:993` | account.apple.com > App-Specific Passwords                          |
+
+The IMAP server is deduced from the address when the field is left on its default. **Outlook, Hotmail and most
+Microsoft 365 (school or company) mailboxes do not work**: Microsoft turned off password logins for IMAP in
+September 2024 and requires OAuth, which Career OS does not support yet.
 
 Use "Créer un brouillon de test" to check: a draft addressed to yourself appears in your Drafts folder.
 Revoke the app password from your provider at any time.
@@ -52,6 +55,15 @@ duplicates (same email, same LinkedIn, or same name + company, in the file or al
 incomplete rows. Companies are created on the way and matched by domain, then by name; personal mailbox domains
 (gmail.com, outlook.fr...) are never used as company domains. Imported emails are marked "Fourni par toi", not
 "Vérifié". Domains already in your CRM are passed to search providers as `excludeDomains`.
+
+## Applications import and export (Excel)
+
+Candidatures > "Importer mon fichier de suivi". Recognized columns: Entreprise, Poste, Type (offer or
+spontaneous), Statut (free text such as "Envoyé", "Entretien", "Refus" is mapped), Date d'envoi, Lien, Source,
+Notes. A row with the same company, title and type as an existing application is skipped.
+
+Exports (`/export/applications`, `/export/contacts`, `/export/companies`, `/export/all`) produce .xlsx files whose
+column names the importers recognize, so a file can go out and back in. Demo data is never exported.
 
 ## Hunter
 

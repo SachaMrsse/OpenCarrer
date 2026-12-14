@@ -1,6 +1,7 @@
 import "server-only";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
+import type { AppRow } from "@/lib/import/applications";
 import type { Status } from "@/lib/stats/funnel";
 import { upsertCompany } from "./companies";
 
@@ -110,4 +111,55 @@ export async function updateApplicationNotes(userId: string, id: string, notes: 
 
 export async function deleteApplication(userId: string, id: string) {
   await db.delete(applications).where(and(eq(applications.userId, userId), eq(applications.id, id)));
+}
+
+/**
+ * Imports applications from a tracking spreadsheet. A row that matches an existing
+ * application (same company, same title, same type) is skipped, so re-importing is safe.
+ */
+export async function importApplications(userId: string, rows: AppRow[]) {
+  let created = 0;
+  let duplicates = 0;
+  for (const r of rows) {
+    const { company } = await upsertCompany(userId, {
+      name: r.company,
+      website: r.website || null,
+      source: "import",
+    });
+    const [existing] = await db
+      .select({ id: applications.id })
+      .from(applications)
+      .where(
+        and(
+          eq(applications.userId, userId),
+          eq(applications.companyId, company.id),
+          eq(applications.kind, r.kind),
+          sql`lower(${applications.title}) = lower(${r.title})`,
+        ),
+      )
+      .limit(1);
+    if (existing) {
+      duplicates++;
+      continue;
+    }
+    await db.transaction(async (tx) => {
+      const [app] = await tx
+        .insert(applications)
+        .values({
+          userId,
+          kind: r.kind,
+          title: r.title,
+          companyId: company.id,
+          sourceUrl: r.sourceUrl || null,
+          source: r.source || "import",
+          status: r.status,
+          notes: r.notes || null,
+          appliedAt: r.appliedAt ?? (SENT.includes(r.status) ? sql`now()` : null),
+        })
+        .returning({ id: applications.id });
+      await tx.insert(applicationEvents).values({ userId, applicationId: app.id, toStatus: r.status });
+    });
+    created++;
+  }
+  return { created, duplicates };
 }

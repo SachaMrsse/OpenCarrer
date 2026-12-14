@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { FollowButton } from "@/components/companies/follow-button";
+import { ContactsTabs } from "@/components/crm/contacts-tabs";
+import { ExportLink } from "@/components/crm/export-link";
 import { SearchBox } from "@/components/crm/search-box";
 import { PageHeader } from "@/components/layout/page-header";
 import { ActionForm } from "@/components/ui/action-form";
@@ -20,17 +22,25 @@ export default async function CompaniesPage({
   const companies = await listCompanies(user.id, q, !all);
   const tab = (active: boolean) =>
     cn(
-      "border-b-2 pb-2 text-sm",
-      active ? "border-foreground font-medium" : "border-transparent text-muted-foreground",
+      "border-b pb-1 text-xs",
+      active
+        ? "border-primary font-medium text-foreground"
+        : "border-transparent text-muted-foreground hover:text-foreground",
     );
 
   return (
     <>
       <PageHeader
-        title="Entreprises"
+        title="Contacts"
         description="Les entreprises que tu suis et que tu apprécies. Une entreprise n'existe qu'une fois (dédoublonnage par domaine)."
-        actions={<SearchBox defaultValue={q} placeholder="Nom, domaine, secteur" />}
+        actions={
+          <>
+            <SearchBox defaultValue={q} placeholder="Nom, domaine, secteur" />
+            <ExportLink type="companies" />
+          </>
+        }
       />
+      <ContactsTabs active="companies" />
       <details className="mb-6 rounded-lg border border-border p-4">
         <summary className="cursor-pointer text-sm font-medium">Ajouter une entreprise</summary>
         <ActionForm action={addCompanyAction} submit="Ajouter et suivre" pendingLabel="Ajout…" className="mt-4">
@@ -40,7 +50,7 @@ export default async function CompaniesPage({
           </div>
         </ActionForm>
       </details>
-      <div className="mb-4 flex gap-6 border-b border-border">
+      <div className="mb-4 flex gap-4">
         <Link href={{ pathname: "/companies", query: q ? { q } : {} }} className={tab(!all)}>
           Suivies
         </Link>

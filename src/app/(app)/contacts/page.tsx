@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { EmailStatus } from "@/components/crm/email-status";
+import { ContactsTabs } from "@/components/crm/contacts-tabs";
+import { ExportLink } from "@/components/crm/export-link";
 import { ImportSection } from "@/components/crm/import-section";
 import { SearchBox } from "@/components/crm/search-box";
 import { PageHeader } from "@/components/layout/page-header";
 import { buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/session";
 import { listContacts } from "@/lib/data/crm";
 
@@ -21,31 +24,28 @@ export default async function ContactsPage({
     <>
       <PageHeader
         title="Contacts"
-        description="Les personnes que tu connais déjà. Les agents ne rechercheront pas ce qui est ici."
+        description="Les personnes que tu connais ou que Career OS a trouvées. Les agents ne recherchent pas ce qui est déjà ici."
         actions={
           <>
             <SearchBox defaultValue={q} placeholder="Nom, email, poste, entreprise" />
+            <ExportLink type="contacts" />
             <Link
               href={showImport ? "/contacts" : "/contacts?import=1"}
               className={buttonVariants({ variant: showImport ? "ghost" : "primary", size: "md" })}
             >
-              {showImport ? "Fermer l'import" : "Importer Excel / CSV"}
+              {showImport ? "Fermer l'import" : "Importer Excel"}
             </Link>
           </>
         }
       />
+      <ContactsTabs active="people" />
       {showImport && <ImportSection />}
 
       {contacts.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border p-8">
-          <p className="text-sm font-medium">{q ? "Aucun contact ne correspond." : "Aucun contact pour l'instant"}</p>
-          {!q && (
-            <p className="mt-1 max-w-md text-sm text-muted-foreground">
-              Importe la liste que tu as déjà (Excel ou CSV). Les doublons sont détectés automatiquement, et les
-              entreprises sont créées au passage.
-            </p>
-          )}
-        </div>
+        <EmptyState title={q ? "Aucun contact ne correspond." : "Aucun contact pour l'instant"}>
+          {!q &&
+            "Importe la liste que tu as déjà (Excel ou CSV). Les doublons sont détectés automatiquement, et les entreprises sont créées au passage."}
+        </EmptyState>
       ) : (
         <table className="w-full text-left text-sm">
           <thead className="border-b border-border text-xs text-muted-foreground">

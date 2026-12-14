@@ -23,7 +23,7 @@ export const EMAIL_PRESETS: Record<string, { host: string; port: number; help: s
   outlook: {
     host: "outlook.office365.com",
     port: 993,
-    help: "Outlook : mot de passe d'application depuis account.microsoft.com > Sécurité.",
+    help: "Outlook et Microsoft 365 : Microsoft n'accepte plus les mots de passe en IMAP (connexion OAuth nécessaire, pas encore disponible). Préfère Gmail pour l'instant.",
   },
   icloud: {
     host: "imap.mail.me.com",
@@ -31,6 +31,32 @@ export const EMAIL_PRESETS: Record<string, { host: string; port: number; help: s
     help: "iCloud : mot de passe d'application depuis account.apple.com.",
   },
 };
+
+const MICROSOFT_DOMAINS = /@(outlook|hotmail|live|msn)\.[a-z.]+$/i;
+const DOMAIN_PRESETS: [RegExp, keyof typeof EMAIL_PRESETS][] = [
+  [/@(gmail|googlemail)\.com$/i, "gmail"],
+  [MICROSOFT_DOMAINS, "outlook"],
+  [/@(icloud|me|mac)\.com$/i, "icloud"],
+];
+
+/**
+ * Builds the IMAP connection from the saved settings. When the server field was left
+ * on its default, the server is deduced from the address (Gmail, Outlook, iCloud).
+ */
+export function connectionFrom(config: Record<string, string>, password: string): EmailConnection {
+  const user = config.user ?? "";
+  const preset = DOMAIN_PRESETS.find(([re]) => re.test(user))?.[1];
+  const custom = config.host && config.host !== EMAIL_PRESETS.gmail.host ? config.host : null;
+  return {
+    host: custom ?? (preset ? EMAIL_PRESETS[preset].host : EMAIL_PRESETS.gmail.host),
+    port: Number(config.port) || 993,
+    user,
+    password,
+  };
+}
+
+const isMicrosoft = (conn: EmailConnection) =>
+  conn.host.includes("office365") || conn.host.includes("outlook") || MICROSOFT_DOMAINS.test(conn.user);
 
 function client(conn: EmailConnection) {
   return new ImapFlow({
@@ -60,6 +86,13 @@ export async function verifyEmail(conn: EmailConnection): Promise<VerifyResult> 
   } catch (err) {
     const e = err as { authenticationFailed?: boolean; message?: string };
     c.close();
+    if (e.authenticationFailed && isMicrosoft(conn)) {
+      return {
+        status: "requires_authorization",
+        message:
+          "Microsoft refuse les mots de passe en IMAP depuis septembre 2024 (Outlook, Hotmail et la plupart des adresses d'école). Il faut une connexion OAuth, pas encore disponible dans Career OS : utilise une adresse Gmail en attendant.",
+      };
+    }
     if (e.authenticationFailed) {
       return {
         status: "invalid_credentials",

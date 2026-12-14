@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { Input, Label, Textarea } from "@/components/ui/input";
 import { TagInput } from "@/components/ui/tag-input";
 import { cn } from "@/lib/utils";
 import { saveProfileAction } from "./actions";
@@ -10,6 +10,7 @@ import { saveProfileAction } from "./actions";
 export interface ProfileValues {
   headline: string;
   summary: string;
+  background: string;
   location: string;
   phone: string;
   professionalEmail: string;
@@ -121,13 +122,22 @@ export function ProfileForm({ values: v }: { values: ProfileValues }) {
         hint="Quelques lignes que l'IA peut reprendre. Elle n'ajoute rien qui n'y soit pas."
       >
         <div className="sm:col-span-2">
-          <textarea
-            id="summary"
-            name="summary"
-            aria-label="Présentation"
-            rows={6}
-            defaultValue={v.summary}
-            className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+          <Textarea id="summary" name="summary" aria-label="Présentation" rows={6} defaultValue={v.summary} />
+        </div>
+      </Section>
+
+      <Section
+        title="Parcours détaillé"
+        hint="Expériences, projets, formation, avec les chiffres exacts. L'IA s'appuie dessus pour les CV, lettres et emails ciblés, sans relire ton PDF à chaque fois."
+      >
+        <div className="sm:col-span-2">
+          <Textarea
+            id="background"
+            name="background"
+            aria-label="Parcours détaillé"
+            rows={18}
+            defaultValue={v.background}
+            className="font-mono text-xs"
           />
         </div>
       </Section>
