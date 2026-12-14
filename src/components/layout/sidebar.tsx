@@ -16,7 +16,7 @@ export function Sidebar({ userName }: { userName: string }) {
         <span className="text-sm font-semibold tracking-tight">Career OS</span>
       </Link>
       <nav className="flex flex-1 flex-col gap-0.5">
-        {NAV.map(({ href, label, icon: Icon }) => (
+        {NAV.map(({ href, label, icon: Icon, phase }) => (
           <Link
             key={href}
             href={href}
@@ -28,7 +28,8 @@ export function Sidebar({ userName }: { userName: string }) {
             )}
           >
             <Icon className="size-4" strokeWidth={1.75} />
-            {label}
+            <span className="flex-1">{label}</span>
+            {phase > 1 && <span className="text-[10px] text-muted-foreground/70">bientôt</span>}
           </Link>
         ))}
       </nav>

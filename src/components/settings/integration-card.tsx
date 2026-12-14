@@ -2,6 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import {
+  createTestDraftAction,
   removeIntegrationAction,
   saveIntegrationAction,
   testIntegrationAction,
@@ -19,9 +20,10 @@ export interface IntegrationCardProps {
   category: string;
   description: string;
   capabilities: string[];
+  requiresSecret: boolean;
   secretLabel: string;
   secretPlaceholder: string;
-  fields: { key: string; label: string; placeholder: string }[];
+  fields: { key: string; label: string; placeholder: string; type?: string }[];
   setup: string[];
   costNote?: string;
   available: boolean;
@@ -79,11 +81,13 @@ export function IntegrationCard(p: IntegrationCardProps) {
               <Input
                 id={`${p.id}-${f.key}`}
                 name={f.key}
+                type={f.type ?? "text"}
                 defaultValue={p.view.config[f.key] ?? ""}
                 placeholder={f.placeholder}
               />
             </div>
           ))}
+          {p.requiresSecret && (
           <div className="space-y-1.5">
             <Label htmlFor={`${p.id}-secret`}>{p.secretLabel}</Label>
             <Input
@@ -103,8 +107,9 @@ export function IntegrationCard(p: IntegrationCardProps) {
               </p>
             )}
           </div>
+          )}
 
-          <div className="flex items-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             <Button type="submit" variant="primary" size="sm" disabled={saving || busy}>
               {saving ? "Vérification…" : "Enregistrer et tester"}
             </Button>
@@ -118,7 +123,17 @@ export function IntegrationCard(p: IntegrationCardProps) {
                 {busy ? "Test…" : "Tester"}
               </Button>
             )}
-            {p.view.source === "user" && (
+            {p.id === "email" && p.view.status === "connected" && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={saving || busy}
+                onClick={() => startTransition(async () => setOther(await createTestDraftAction()))}
+              >
+                Créer un brouillon de test
+              </Button>
+            )}
+            {p.requiresSecret && p.view.source === "user" && (
               <Button
                 type="button"
                 size="sm"

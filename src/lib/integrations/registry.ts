@@ -1,13 +1,15 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { anthropicProvider } from "@/lib/ai/providers/anthropic";
+import { claudeCliEnabled, runClaudeCli } from "@/lib/ai/providers/claude-cli";
+import { EMAIL_PRESETS, verifyEmail } from "@/lib/email/imap";
 import { openaiProvider } from "@/lib/ai/providers/openai";
 import { verifyOpenClaw } from "@/lib/openclaw/client";
 import { exaProvider } from "@/lib/search/providers/exa";
 import { networkError } from "./http";
 import type { ResolvedCredential, VerifyResult } from "./types";
 
-export type IntegrationId = "anthropic" | "openai" | "exa" | "openclaw" | "gmail";
+export type IntegrationId = "claude-cli" | "anthropic" | "openai" | "exa" | "openclaw" | "email";
 
 export interface ConfigField {
   key: string;
@@ -15,12 +17,15 @@ export interface ConfigField {
   placeholder: string;
   envVar: string;
   defaultValue?: string;
+  type?: "text" | "email" | "number";
 }
 
 export interface IntegrationDefinition {
   id: IntegrationId;
   name: string;
   category: "IA" | "Recherche" | "Agents" | "Email";
+  /** False for integrations configured without a secret (e.g. the local Claude CLI). */
+  requiresSecret: boolean;
   description: string;
   capabilities: string[];
   secretLabel: string;
@@ -42,9 +47,50 @@ function errorStatus(err: unknown): number | undefined {
 
 export const INTEGRATIONS: IntegrationDefinition[] = [
   {
+    id: "claude-cli",
+    name: "Claude (abonnement)",
+    category: "IA",
+    requiresSecret: false,
+    description:
+      "Utilise ton abonnement Claude via Claude Code installé sur cette machine, au lieu d'une clé API facturée à l'usage.",
+    capabilities: ["Rédaction", "Analyse", "Sans clé API"],
+    secretLabel: "",
+    secretPlaceholder: "",
+    envSecret: "",
+    fields: [
+      { key: "model", label: "Modèle (optionnel)", placeholder: "opus, sonnet ou haiku", envVar: "CLAUDE_CLI_MODEL" },
+    ],
+    setup: [
+      "Installe Claude Code et connecte-toi avec ton compte Claude : claude puis /login.",
+      "Ajoute CLAUDE_CLI_ENABLED=true dans .env.local, puis relance Career OS.",
+      "Fonctionne seulement si Career OS tourne sur la même machine (pas dans Docker).",
+    ],
+    costNote:
+      "Consomme les limites d'usage de ton abonnement Claude. Le CLI est lancé sans aucun outil : il ne peut ni lire tes fichiers ni exécuter de commandes.",
+    available: true,
+    async verify(cred) {
+      if (!claudeCliEnabled()) {
+        return {
+          status: "connection_error",
+          message: "Désactivé côté serveur. Ajoute CLAUDE_CLI_ENABLED=true dans .env.local et relance.",
+        };
+      }
+      try {
+        const text = await runClaudeCli(
+          { messages: [{ role: "user", content: "Réponds uniquement par le mot OK." }], model: cred.config.model || "haiku" },
+          90_000,
+        );
+        return { status: "connected", message: `Claude CLI répond (${text.trim().slice(0, 20)}).` };
+      } catch (err) {
+        return networkError(err, "Claude CLI");
+      }
+    },
+  },
+  {
     id: "anthropic",
     name: "Anthropic (Claude)",
     category: "IA",
+    requiresSecret: true,
     description: "Raisonnement, analyse de CV et rédaction des emails.",
     capabilities: ["Rédaction", "Analyse", "Outils", "Vision"],
     secretLabel: "Clé API",
@@ -77,6 +123,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     id: "openai",
     name: "OpenAI",
     category: "IA",
+    requiresSecret: true,
     description: "Fournisseur IA alternatif. Optionnel.",
     capabilities: ["Rédaction", "Analyse", "Outils"],
     secretLabel: "Clé API",
@@ -102,6 +149,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     id: "exa",
     name: "Exa",
     category: "Recherche",
+    requiresSecret: true,
     description: "Recherche d'entreprises, de personnes, de pages carrières et d'actualités.",
     capabilities: ["Entreprises", "Personnes", "Actualités", "Extraction de contenu"],
     secretLabel: "Clé API",
@@ -127,6 +175,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     id: "openclaw",
     name: "OpenClaw",
     category: "Agents",
+    requiresSecret: true,
     description: "Orchestration des agents Career OS : un agent par action.",
     capabilities: ["Career Manager", "Sous-agents", "Skills", "Automatisations"],
     secretLabel: "Token du gateway",
@@ -157,21 +206,46 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     },
   },
   {
-    id: "gmail",
-    name: "Gmail",
+    id: "email",
+    name: "Email",
     category: "Email",
-    description: "Création de brouillons de candidature et suivi des réponses via OAuth.",
-    capabilities: ["Brouillons", "Pièces jointes", "Suivi des réponses"],
-    secretLabel: "",
-    secretPlaceholder: "",
-    envSecret: "GOOGLE_CLIENT_SECRET",
-    fields: [],
-    setup: ["Arrive en Phase 4 (connexion OAuth Google)."],
-    available: false,
-    availableInPhase: 4,
+    requiresSecret: true,
+    description: "Ta boîte mail pour préparer des brouillons de candidature et repérer les réponses. Career OS n'envoie jamais rien.",
+    capabilities: ["Brouillons", "Pièces jointes", "Détection des réponses"],
+    secretLabel: "Mot de passe d'application",
+    secretPlaceholder: "16 caractères, pas ton mot de passe habituel",
+    envSecret: "EMAIL_APP_PASSWORD",
+    fields: [
+      { key: "user", label: "Adresse email", placeholder: "prenom.nom@gmail.com", envVar: "EMAIL_USER", type: "email" },
+      { key: "host", label: "Serveur IMAP", placeholder: "imap.gmail.com", envVar: "EMAIL_IMAP_HOST", defaultValue: "imap.gmail.com" },
+      { key: "port", label: "Port", placeholder: "993", envVar: "EMAIL_IMAP_PORT", defaultValue: "993", type: "number" },
+    ],
+    setup: [
+      EMAIL_PRESETS.gmail.help,
+      "Garde imap.gmail.com et le port 993 pour Gmail.",
+      EMAIL_PRESETS.outlook.help + " Serveur : " + EMAIL_PRESETS.outlook.host + ".",
+      EMAIL_PRESETS.icloud.help + " Serveur : " + EMAIL_PRESETS.icloud.host + ".",
+    ],
+    costNote: "Le mot de passe d'application est chiffré et révocable à tout moment depuis ton compte mail.",
+    available: true,
+    async verify(cred) {
+      if (!cred.config.user) return { status: "connection_error", message: "Renseigne ton adresse email." };
+      return verifyEmail({
+        host: cred.config.host || "imap.gmail.com",
+        port: Number(cred.config.port) || 993,
+        user: cred.config.user,
+        password: cred.secret!,
+      });
+    },
   },
 ];
 
 export function getIntegration(id: string) {
   return INTEGRATIONS.find((i) => i.id === id);
+}
+
+/** True when the integration has what it needs to be tested or used. */
+export function hasCredentials(def: IntegrationDefinition, cred: ResolvedCredential): boolean {
+  if (!def.requiresSecret) return def.id === "claude-cli" ? claudeCliEnabled() : true;
+  return Boolean(cred.secret);
 }

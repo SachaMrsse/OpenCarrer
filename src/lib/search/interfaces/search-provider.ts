@@ -3,6 +3,8 @@ export interface SearchQuery {
   numResults?: number;
   category?: "company" | "people" | "news" | "research paper";
   includeDomains?: string[];
+  /** Domains already in the CRM, so discovery does not return what you already know. */
+  excludeDomains?: string[];
 }
 
 export interface SearchResult {

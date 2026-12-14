@@ -1,0 +1,167 @@
+// Pure helpers to turn a spreadsheet into contact rows. No I/O: unit tested.
+
+export const IMPORT_FIELDS = [
+  { key: "fullName", label: "Nom complet" },
+  { key: "firstName", label: "Prénom" },
+  { key: "lastName", label: "Nom" },
+  { key: "email", label: "Email" },
+  { key: "title", label: "Poste" },
+  { key: "company", label: "Entreprise" },
+  { key: "website", label: "Site / domaine" },
+  { key: "linkedinUrl", label: "LinkedIn" },
+  { key: "notes", label: "Notes" },
+] as const;
+
+export type ImportField = (typeof IMPORT_FIELDS)[number]["key"];
+export type ColumnMapping = Partial<Record<ImportField, number>>;
+
+const SYNONYMS: Record<ImportField, string[]> = {
+  fullName: ["nom complet", "full name", "fullname", "name", "contact", "personne", "nom et prenom", "prenom nom"],
+  firstName: ["prenom", "first name", "firstname", "given name"],
+  lastName: ["nom", "last name", "lastname", "surname", "nom de famille", "family name"],
+  email: ["email", "e-mail", "mail", "adresse email", "adresse mail", "courriel", "email address"],
+  title: ["poste", "titre", "fonction", "title", "job title", "role", "position"],
+  company: ["entreprise", "societe", "company", "organisation", "organization", "boite", "employeur", "company name"],
+  website: ["site", "site web", "website", "url", "domaine", "domain", "site internet"],
+  linkedinUrl: ["linkedin", "profil linkedin", "linkedin url", "url linkedin", "linkedin profile"],
+  notes: ["notes", "note", "commentaire", "commentaires", "comments", "remarques"],
+};
+
+export function normalizeHeader(h: string): string {
+  return h
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[_.\-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Guesses which column holds which field from the header row. */
+export function detectColumns(headers: string[]): ColumnMapping {
+  const normalized = headers.map(normalizeHeader);
+  const mapping: ColumnMapping = {};
+  const used = new Set<number>();
+  // Exact matches first, then "contains" matches, so "nom" does not steal "nom complet".
+  for (const pass of ["exact", "contains"] as const) {
+    for (const field of Object.keys(SYNONYMS) as ImportField[]) {
+      if (mapping[field] !== undefined) continue;
+      const idx = normalized.findIndex(
+        (h, i) =>
+          !used.has(i) &&
+          SYNONYMS[field].some((s) => (pass === "exact" ? h === s : h.includes(s) && s.length > 3)),
+      );
+      if (idx >= 0) {
+        mapping[field] = idx;
+        used.add(idx);
+      }
+    }
+  }
+  return mapping;
+}
+
+// Personal mailbox providers: their domain says nothing about the employer.
+const GENERIC_DOMAINS = new Set([
+  "gmail.com", "googlemail.com", "outlook.com", "outlook.fr", "hotmail.com", "hotmail.fr", "live.com",
+  "live.fr", "yahoo.com", "yahoo.fr", "icloud.com", "me.com", "proton.me", "protonmail.com", "orange.fr",
+  "free.fr", "sfr.fr", "laposte.net", "wanadoo.fr", "aol.com", "gmx.com", "gmx.fr",
+]);
+
+export function normalizeDomain(input: string | null | undefined): string | null {
+  if (!input) return null;
+  let s = input.trim().toLowerCase();
+  if (!s) return null;
+  if (s.includes("@")) s = s.split("@").pop()!;
+  s = s.replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").split(/[/?#:]/)[0];
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s) ? s : null;
+}
+
+export function companyDomainFromEmail(email: string | null): string | null {
+  const d = normalizeDomain(email);
+  return d && !GENERIC_DOMAINS.has(d) ? d : null;
+}
+
+export function normalizeEmail(input: string | null | undefined): string | null {
+  const s = input?.trim().toLowerCase().replace(/^mailto:/, "") ?? "";
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? s : null;
+}
+
+export function normalizeLinkedin(input: string | null | undefined): string | null {
+  const s = input?.trim() ?? "";
+  const m = s.match(/linkedin\.com\/in\/([^/?#\s]+)/i);
+  return m ? `https://www.linkedin.com/in/${m[1].toLowerCase()}` : null;
+}
+
+export function normalizeName(input: string): string {
+  return input
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export interface ImportRow {
+  line: number;
+  fullName: string;
+  email: string | null;
+  title: string | null;
+  company: string | null;
+  companyDomain: string | null;
+  linkedinUrl: string | null;
+  notes: string | null;
+}
+
+export function toImportRows(rows: string[][], mapping: ColumnMapping, firstLine = 2): ImportRow[] {
+  const get = (row: string[], f: ImportField) => {
+    const i = mapping[f];
+    const v = i === undefined ? "" : (row[i] ?? "").toString().trim();
+    return v || null;
+  };
+  return rows.map((row, i) => {
+    const email = normalizeEmail(get(row, "email"));
+    const fullName =
+      get(row, "fullName") ??
+      ([get(row, "firstName"), get(row, "lastName")].filter(Boolean).join(" ") || null) ??
+      "";
+    return {
+      line: firstLine + i,
+      fullName: fullName ?? "",
+      email,
+      title: get(row, "title"),
+      company: get(row, "company"),
+      companyDomain: normalizeDomain(get(row, "website")) ?? companyDomainFromEmail(email),
+      linkedinUrl: normalizeLinkedin(get(row, "linkedinUrl")),
+      notes: get(row, "notes"),
+    };
+  });
+}
+
+export interface KnownData {
+  emails: Set<string>;
+  linkedins: Set<string>;
+  /** normalizeName(fullName) + "|" + normalizeName(company) */
+  nameCompany: Set<string>;
+}
+
+export type RowVerdict = { status: "new" } | { status: "duplicate"; reason: string } | { status: "invalid"; reason: string };
+
+/** Classifies each row against what is already in Career OS and earlier rows of the same file. */
+export function classifyRows(rows: ImportRow[], known: KnownData): RowVerdict[] {
+  const seen: KnownData = {
+    emails: new Set(known.emails),
+    linkedins: new Set(known.linkedins),
+    nameCompany: new Set(known.nameCompany),
+  };
+  return rows.map((r) => {
+    if (!r.fullName && !r.email) return { status: "invalid", reason: "Ni nom ni email" };
+    const nc = r.fullName && r.company ? `${normalizeName(r.fullName)}|${normalizeName(r.company)}` : null;
+    if (r.email && seen.emails.has(r.email)) return { status: "duplicate", reason: "Email déjà connu" };
+    if (r.linkedinUrl && seen.linkedins.has(r.linkedinUrl)) return { status: "duplicate", reason: "LinkedIn déjà connu" };
+    if (nc && seen.nameCompany.has(nc)) return { status: "duplicate", reason: "Même nom et entreprise" };
+    if (r.email) seen.emails.add(r.email);
+    if (r.linkedinUrl) seen.linkedins.add(r.linkedinUrl);
+    if (nc) seen.nameCompany.add(nc);
+    return { status: "new" };
+  });
+}

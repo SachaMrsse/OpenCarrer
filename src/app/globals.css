@@ -23,11 +23,11 @@
   --neutral: #a1a1aa;
 
   /* Sankey flow colors (soft, readable on white) */
-  --flow-primary: #5b7fd6;
-  --flow-neutral: #c9c9d1;
-  --flow-success: #7fb894;
-  --flow-danger: #e0a1a1;
-  --flow-warning: #e5bf8f;
+  --flow-primary: #3b5bdb;
+  --flow-neutral: #b8bcc8;
+  --flow-success: #4fb286;
+  --flow-danger: #e07a7a;
+  --flow-warning: #e5a25a;
 }
 
 .dark {
@@ -46,11 +46,11 @@
   --danger: #e58585;
   --neutral: #6b6b74;
 
-  --flow-primary: #6f8fe0;
-  --flow-neutral: #3a3a42;
-  --flow-success: #5f9e78;
-  --flow-danger: #a86a6a;
-  --flow-warning: #b08a5c;
+  --flow-primary: #6b8cff;
+  --flow-neutral: #4a4d57;
+  --flow-success: #7ee0a8;
+  --flow-danger: #ef8f7a;
+  --flow-warning: #f2b45c;
 }
 
 @theme inline {

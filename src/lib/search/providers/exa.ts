@@ -14,6 +14,7 @@ export const exaProvider: SearchProvider = {
         numResults: q.numResults ?? 10,
         category: q.category,
         includeDomains: q.includeDomains,
+        excludeDomains: q.excludeDomains?.length ? q.excludeDomains : undefined,
       }),
       signal: AbortSignal.timeout(30_000),
     });
