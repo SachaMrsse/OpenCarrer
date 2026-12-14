@@ -177,7 +177,7 @@ export default async function ConnectionsPage({
                   id="aiProvider"
                   name="aiProvider"
                   defaultValue={aiPreference === "claude-cli" && !cliVisible ? "auto" : aiPreference}
-                  className="h-7 rounded-md border border-border bg-surface px-2 text-xs text-foreground"
+                  className="ui-select appearance-none pr-7 h-7 rounded-md border border-border bg-surface pl-2.5 text-xs text-foreground"
                 >
                   <option value="auto">Automatique (la première connectée)</option>
                   {items.map(({ def }) => (

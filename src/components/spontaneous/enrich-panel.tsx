@@ -26,11 +26,20 @@ export function EnrichPanel({ queues, hunter }: { queues: EnrichQueue[]; hunter:
 
   return (
     <form action={action} className="space-y-3">
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Une seule recherche Hunter par entreprise (RH, fondateurs et dirigeants), en commençant par la priorité A.
-        Hunter ne facture que les recherches qui trouvent quelqu&apos;un. Les entreprises déjà trouvées ou déjà tentées
-        ne sont jamais refaites. Les très grands groupes sont exclus par défaut : un mail au DRH y répond rarement.
-      </p>
+      <ol className="space-y-1 text-xs leading-relaxed text-muted-foreground">
+        <li>
+          <span className="font-mono text-foreground">1</span> Hunter cherche le site et les personnes (Talent
+          Acquisition, RH, DRH d&apos;abord).
+        </li>
+        <li>
+          <span className="font-mono text-foreground">2</span> Sans RH trouvé, Exa cherche leur LinkedIn, puis Hunter
+          leur mail.
+        </li>
+        <li>
+          <span className="font-mono text-foreground">3</span> Priorité A d&apos;abord ; jamais deux fois la même
+          entreprise ; grands groupes exclus par défaut.
+        </li>
+      </ol>
       <div className="flex flex-wrap items-center gap-2">
         <Select
           name="tier"
@@ -66,7 +75,7 @@ export function EnrichPanel({ queues, hunter }: { queues: EnrichQueue[]; hunter:
       <p className="font-mono text-[11px] tracking-wide text-muted-foreground uppercase tabular-nums">
         {pool} à compléter ·{" "}
         {hunter
-          ? `au plus ${batch} recherche${batch > 1 ? "s" : ""} Hunter`
+          ? `≈ ${batch}-${batch * 3} crédits Hunter, ${batch} Exa au plus`
           : `${batch} recherches Exa (sites seulement)`}
       </p>
       {state && (

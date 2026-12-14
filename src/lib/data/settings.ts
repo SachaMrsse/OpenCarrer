@@ -1,6 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
+import { DEFAULT_SETTINGS, type OutreachSettings } from "@/lib/outreach/template";
 
 export const WIDGETS = [
   { id: "stats", label: "Statistiques principales" },
@@ -48,6 +49,33 @@ export async function setAIPreference(userId: string, value: string) {
     .where(eq(schema.userSettings.userId, userId))
     .limit(1);
   const preferences = { ...((current[0]?.prefs as object) ?? {}), aiProvider: value };
+  await db
+    .insert(schema.userSettings)
+    .values({ userId, preferences })
+    .onConflictDoUpdate({ target: schema.userSettings.userId, set: { preferences } });
+}
+
+async function readPreferences(userId: string): Promise<Record<string, unknown>> {
+  const rows = await db
+    .select({ prefs: schema.userSettings.preferences })
+    .from(schema.userSettings)
+    .where(eq(schema.userSettings.userId, userId))
+    .limit(1);
+  return (rows[0]?.prefs as Record<string, unknown>) ?? {};
+}
+
+/** The outreach email template (message, signature, hidden copy), with defaults for what is not set. */
+export async function getOutreachSettings(userId: string): Promise<OutreachSettings> {
+  const saved = ((await readPreferences(userId)).outreach ?? {}) as Partial<OutreachSettings>;
+  return {
+    fr: { ...DEFAULT_SETTINGS.fr, ...saved.fr },
+    en: { ...DEFAULT_SETTINGS.en, ...saved.en },
+    bcc: saved.bcc ?? DEFAULT_SETTINGS.bcc,
+  };
+}
+
+export async function setOutreachSettings(userId: string, outreach: OutreachSettings) {
+  const preferences = { ...(await readPreferences(userId)), outreach };
   await db
     .insert(schema.userSettings)
     .values({ userId, preferences })

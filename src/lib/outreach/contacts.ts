@@ -1,10 +1,20 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
-import { domainSearch, emailStatusFromHunter, emailStatusFromVerifier, verifyAddress } from "@/lib/contacts/hunter";
+import {
+  domainSearch,
+  emailFinder,
+  emailStatusFromHunter,
+  emailStatusFromVerifier,
+  verifyAddress,
+} from "@/lib/contacts/hunter";
+import { exaProvider } from "@/lib/search/providers/exa";
+import { getIntegration } from "@/lib/integrations/registry";
+import { parsePersonHit } from "./linkedin";
+import { roleRank } from "./targets";
 import { getCompany, setCompanyWebsite } from "@/lib/data/companies";
 import { siteMatches } from "./site-match";
 import { db, schema } from "@/lib/db";
-import { requireCredential } from "@/lib/integrations/credentials";
+import { requireCredential, resolveCredential } from "@/lib/integrations/credentials";
 
 const { contacts } = schema;
 
@@ -71,11 +81,20 @@ export async function findCompanyContacts(userId: string, companyId: string) {
       .returning({ id: contacts.id });
     created += inserted.length;
   }
+
+  // The goal is talent acquisition or HR. If Hunter gave none with an email, look for their
+  // LinkedIn profile with Exa, then ask Hunter for that one person's address.
+  const people = mismatch
+    ? null
+    : // A failed Exa search (quota, key) must not lose what Hunter already found and charged.
+      await findPeopleTeam(userId, companyId, company.name, company.domain ?? domainFound, secret!).catch(() => null);
   return {
-    found: emails.length,
-    created,
+    found: emails.length + (people?.created ?? 0),
+    created: created + (people?.created ?? 0),
     known: emails.length - created,
-    creditsUsed,
+    creditsUsed: creditsUsed + (people?.finderCredits ?? 0),
+    exaSearches: people?.exaSearches ?? 0,
+    linkedinFound: people?.created ?? 0,
     pattern: r.pattern,
     domainFound,
     /** Domain Hunter picked for the name when it did not match this company (people not saved). */
@@ -128,4 +147,79 @@ export async function addManualContact(
 
 export async function deleteContact(userId: string, id: string) {
   await db.delete(contacts).where(and(eq(contacts.userId, userId), eq(contacts.id, id)));
+}
+
+/** At most this many LinkedIn profiles get an email lookup per company (1 Hunter credit each, if found). */
+const PEOPLE_LOOKUPS = 2;
+
+async function findPeopleTeam(
+  userId: string,
+  companyId: string,
+  name: string,
+  domain: string | null,
+  hunterKey: string,
+) {
+  const known = await db
+    .select({
+      title: contacts.title,
+      email: contacts.email,
+      emailStatus: contacts.emailStatus,
+      linkedinUrl: contacts.linkedinUrl,
+    })
+    .from(contacts)
+    .where(and(eq(contacts.userId, userId), eq(contacts.companyId, companyId)));
+  const hasHr = known.some((c) => c.email && c.emailStatus !== "invalid" && roleRank(c.title) <= 2);
+  if (hasHr) return null;
+  const exa = await resolveCredential(userId, getIntegration("exa")!);
+  if (!exa.secret) return null;
+
+  const hits = await exaProvider.search(exa.secret, {
+    query: `${name} talent acquisition OR recruteur OR DRH OR head of people`,
+    category: "people",
+    numResults: 8,
+    textChars: 300,
+  });
+  const seen = new Set(known.map((c) => c.linkedinUrl).filter(Boolean));
+  const profiles = hits
+    .map((h) => parsePersonHit(h, name))
+    .filter((p) => p !== null && !seen.has(p.linkedinUrl) && roleRank(p.headline) <= 2)
+    .sort((a, b) => roleRank(a!.headline) - roleRank(b!.headline))
+    .slice(0, PEOPLE_LOOKUPS);
+
+  let created = 0;
+  let finderCredits = 0;
+  for (const p of profiles) {
+    if (!p) continue;
+    const found = domain
+      ? await emailFinder(hunterKey, { domain, firstName: p.firstName, lastName: p.lastName }).catch(() => null)
+      : null;
+    if (found?.email) finderCredits++;
+    const status = !found?.email
+      ? "unknown"
+      : found.verification?.status === "valid"
+        ? "verified"
+        : (found.score ?? 0) >= 80
+          ? "found"
+          : "guessed";
+    const inserted = await db
+      .insert(contacts)
+      .values({
+        userId,
+        companyId,
+        fullName: p.fullName,
+        title: p.headline,
+        email: found?.email?.toLowerCase() ?? null,
+        emailStatus: status,
+        confidence: found?.score ?? null,
+        department: "hr",
+        linkedinUrl: p.linkedinUrl,
+        sources: [{ uri: p.linkedinUrl, seen: new Date().toISOString().slice(0, 10) }],
+        source: found?.email ? "exa+hunter" : "exa",
+        verifiedAt: status === "verified" ? new Date() : null,
+      })
+      .onConflictDoNothing()
+      .returning({ id: contacts.id });
+    created += inserted.length;
+  }
+  return { created, finderCredits, exaSearches: 1 };
 }

@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 const TABS = [
   { href: "/settings", label: "Connexions" },
+  { href: "/settings/message", label: "Message" },
   { href: "/settings/agents", label: "Agents" },
   { href: "/settings/appearance", label: "Apparence" },
 ];

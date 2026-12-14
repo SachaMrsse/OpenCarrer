@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
-import { setAIPreference, setHiddenWidgets, WIDGETS } from "@/lib/data/settings";
+import { addResume, deleteResume } from "@/lib/data/resumes";
+import { setAIPreference, setHiddenWidgets, setOutreachSettings, WIDGETS } from "@/lib/data/settings";
 import { mailboxAddress, saveDraft } from "@/lib/email/mailbox";
 import { deleteCredential, saveCredential, verifyIntegration } from "@/lib/integrations/credentials";
 import { getIntegration } from "@/lib/integrations/registry";
@@ -97,4 +98,46 @@ export async function createTestDraftAction(provider: string): Promise<ActionRes
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "Échec de la création du brouillon." };
   }
+}
+
+const Template = z.object({
+  subject: z.string().trim().min(1).max(200),
+  body: z.string().trim().min(1).max(6000),
+  signature: z.string().trim().max(1000),
+});
+
+/** Saves the outreach email template (both languages), signature and hidden copy. */
+export async function saveOutreachSettingsAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const f = (k: string) => String(form.get(k) ?? "");
+  const parsed = z.object({ fr: Template, en: Template, bcc: z.union([z.literal(""), z.email()]) }).safeParse({
+    fr: { subject: f("fr.subject"), body: f("fr.body"), signature: f("fr.signature") },
+    en: { subject: f("en.subject"), body: f("en.body"), signature: f("en.signature") },
+    bcc: f("bcc").trim(),
+  });
+  if (!parsed.success)
+    return { ok: false, message: "Objet et message requis dans les deux langues, copie cachée valide." };
+  await setOutreachSettings(user.id, parsed.data);
+  revalidatePath("/settings/message");
+  return { ok: true, message: "Modèle enregistré. Il sert pour les prochains messages préparés." };
+}
+
+/** A document joined to every outreach email (a recommendation letter, a portfolio). PDF only. */
+export async function addAttachmentAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Choisis un fichier PDF." };
+  try {
+    await addResume(user.id, file, "attachment");
+    revalidatePath("/settings/message");
+    return { ok: true, message: `${file.name} sera joint à chaque candidature spontanée.` };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "Erreur." };
+  }
+}
+
+export async function removeAttachmentAction(id: string) {
+  const user = await requireUser();
+  await deleteResume(user.id, z.uuid().parse(id));
+  revalidatePath("/settings/message");
 }

@@ -206,7 +206,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                 id="contactId"
                 name="contactId"
                 defaultValue={best?.id ?? ""}
-                className="block h-9 rounded-md border border-border bg-surface px-2 text-sm"
+                className="ui-select appearance-none pr-7 block h-9 rounded-md border border-border bg-surface pl-2.5 text-sm"
               >
                 <option value="">Équipe recrutement (sans nom)</option>
                 {contacts.map((c) => (
@@ -223,7 +223,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                 id="language"
                 name="language"
                 defaultValue="fr"
-                className="block h-9 rounded-md border border-border bg-surface px-2 text-sm"
+                className="ui-select appearance-none pr-7 block h-9 rounded-md border border-border bg-surface pl-2.5 text-sm"
               >
                 <option value="fr">Français</option>
                 <option value="en">English</option>

@@ -30,7 +30,7 @@ export function DiscoverPanel({ suggestions }: { suggestions: string[] }) {
           name="n"
           defaultValue="10"
           aria-label="Nombre de résultats"
-          className="h-9 rounded-md border border-border bg-surface px-2 text-sm"
+          className="ui-select appearance-none pr-7 h-9 rounded-md border border-border bg-surface pl-2.5 text-sm"
         >
           <option value="10">10</option>
           <option value="25">25</option>

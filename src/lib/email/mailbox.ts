@@ -6,7 +6,7 @@ import {
   rotateSecret,
 } from "@/lib/integrations/credentials";
 import { getIntegration } from "@/lib/integrations/registry";
-import { connectionFrom, createDraft, type DraftInput } from "./imap";
+import { connectionFrom, createDraft, sendMail, type DraftInput } from "./imap";
 import { createOutlookDraft, refreshAccess } from "./microsoft";
 
 async function imapDraft(userId: string, draft: DraftInput) {
@@ -55,4 +55,15 @@ export async function mailboxAddress(userId: string, only?: "outlook" | "email")
     if (c.secret && c.config.user) return c.config.user;
   }
   return null;
+}
+
+/** Sends right away through the Gmail / IMAP mailbox (SMTP). Outlook is connected for drafts only. */
+export async function sendNow(userId: string, mail: DraftInput): Promise<string> {
+  const imap = await resolveCredential(userId, getIntegration("email")!);
+  if (!imap.secret) {
+    throw new MissingIntegrationError(
+      "L'envoi direct passe par Gmail (ou une boîte IMAP). Connecte-la dans Paramètres > Connexions, ou utilise « Mettre en brouillon ».",
+    );
+  }
+  return sendMail(connectionFrom(imap.config, imap.secret), mail);
 }

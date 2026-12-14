@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { EnrichPanel } from "@/components/spontaneous/enrich-panel";
 import { ImportList } from "@/components/spontaneous/import-list";
 import { TargetFilters } from "@/components/spontaneous/target-filters";
+import { OutreachQueue } from "@/components/spontaneous/outreach-queue";
 import { TargetTable } from "@/components/spontaneous/target-table";
 import { EmptyState } from "@/components/ui/card";
 import { Tabs } from "@/components/ui/tabs";
@@ -40,7 +41,7 @@ type Search = Filters & { view?: string };
 export default async function SpontaneousPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const view = sp.view === "suivi" ? "suivi" : "cibles";
+  const view = sp.view === "suivi" || sp.view === "envoi" ? sp.view : "cibles";
   const [[profile], targets, apps, hunter] = await Promise.all([
     db
       .select({
@@ -64,6 +65,27 @@ export default async function SpontaneousPage({ searchParams }: { searchParams: 
     q: sp.q,
   };
   const shown = targets.filter((t) => matchesFilters(t, filters));
+  // Ready to write to: someone with a usable address, nothing sent or drafted yet, not skipped.
+  const sendable = shown
+    .filter(
+      (t) =>
+        t.contact?.email &&
+        t.contact.emailStatus !== "invalid" &&
+        (!t.application || t.application.status === "to_apply") &&
+        !t.tags.includes("outreach-skip"),
+    )
+    .map((t) => ({
+      companyId: t.id,
+      name: t.name,
+      tier: t.tier,
+      priority: t.priority,
+      contactId: t.contact!.id,
+      fullName: t.contact!.fullName,
+      title: t.contact!.title,
+      email: t.contact!.email!,
+      emailStatus: t.contact!.emailStatus,
+      linkedinUrl: t.contact!.linkedinUrl,
+    }));
   const tierHref = (id: string) => {
     const next = new URLSearchParams(Object.entries(sp).filter(([, v]) => typeof v === "string") as [string, string][]);
     if (sp.tier === id) next.delete("tier");
@@ -136,6 +158,7 @@ export default async function SpontaneousPage({ searchParams }: { searchParams: 
       <Tabs
         items={[
           { href: "/spontaneous", label: "Cibles", count: targets.length, active: view === "cibles" },
+          { href: "/spontaneous?view=envoi", label: "À envoyer", count: sendable.length, active: view === "envoi" },
           {
             href: "/spontaneous?view=suivi",
             label: toFollowUp ? `Suivi · ${toFollowUp} à relancer` : "Suivi",
@@ -173,6 +196,22 @@ export default async function SpontaneousPage({ searchParams }: { searchParams: 
             )}
           </>
         ))}
+
+      {view === "envoi" && (
+        <>
+          <TargetFilters
+            shown={shown.length}
+            total={targets.length}
+            options={{
+              tiers: TIERS.map((t) => ({ id: t.id, label: t.label })),
+              countries: uniq(targets.map((t) => t.country)),
+              targets: uniq(targets.map((t) => t.target)),
+              priorities: uniq(targets.map((t) => t.priority)),
+            }}
+          />
+          <OutreachQueue items={sendable} />
+        </>
+      )}
 
       {view === "suivi" && (
         <>

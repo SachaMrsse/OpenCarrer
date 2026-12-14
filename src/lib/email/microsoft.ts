@@ -124,6 +124,7 @@ export async function createOutlookDraft(accessToken: string, d: DraftInput) {
       subject: d.subject,
       body: { contentType: "Text", content: d.text },
       toRecipients: d.to ? [{ emailAddress: { address: d.to } }] : [],
+      bccRecipients: d.bcc ? [{ emailAddress: { address: d.bcc } }] : [],
       attachments: (d.attachments ?? []).map((a) => ({
         "@odata.type": "#microsoft.graph.fileAttachment",
         name: a.filename,

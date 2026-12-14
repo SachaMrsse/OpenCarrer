@@ -1,4 +1,6 @@
 import "server-only";
+import { companyKey } from "@/lib/outreach/company-key";
+import { mergeDuplicateCompanies } from "./dedupe";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import type { AppRow } from "@/lib/import/applications";
@@ -120,12 +122,18 @@ export async function deleteApplication(userId: string, id: string) {
 export async function importApplications(userId: string, rows: AppRow[]) {
   let created = 0;
   let duplicates = 0;
+  // Same key as the duplicate merge, so "Qonto SAS" finds the "Qonto" it was merged into.
+  const known = new Map(
+    (
+      await db.select({ id: companies.id, name: companies.name }).from(companies).where(eq(companies.userId, userId))
+    ).map((c) => [companyKey(c.name), c.id]),
+  );
   for (const r of rows) {
-    const { company } = await upsertCompany(userId, {
-      name: r.company,
-      website: r.website || null,
-      source: "import",
-    });
+    const knownId = known.get(companyKey(r.company));
+    const company = knownId
+      ? { id: knownId }
+      : (await upsertCompany(userId, { name: r.company, website: r.website || null, source: "import" })).company;
+    known.set(companyKey(r.company), company.id);
     const [existing] = await db
       .select({ id: applications.id })
       .from(applications)
@@ -161,5 +169,6 @@ export async function importApplications(userId: string, rows: AppRow[]) {
     });
     created++;
   }
+  await mergeDuplicateCompanies(userId);
   return { created, duplicates };
 }

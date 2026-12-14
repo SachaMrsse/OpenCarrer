@@ -24,7 +24,10 @@ export function StatusSelect({
       defaultValue={status}
       disabled={pending}
       onChange={(e) => start(() => action(id, e.target.value as Status))}
-      className={cn("h-7 rounded-md border border-border bg-surface px-1.5 text-xs disabled:opacity-50", className)}
+      className={cn(
+        "ui-select appearance-none pr-7 h-7 rounded-md border border-border bg-surface pl-2 text-xs disabled:opacity-50",
+        className,
+      )}
     >
       {STATUS_ORDER.map((s) => (
         <option key={s} value={s}>

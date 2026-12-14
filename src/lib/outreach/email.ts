@@ -1,10 +1,11 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
 import { resolveAI } from "@/lib/ai/resolve";
 import { getCompany } from "@/lib/data/companies";
-import { getDefaultResume, pickResume } from "@/lib/data/resumes";
+import { listResumes, pickResume } from "@/lib/data/resumes";
+import { getOutreachSettings } from "@/lib/data/settings";
 import { db, schema } from "@/lib/db";
-import { saveDraft } from "@/lib/email/mailbox";
+import { saveDraft, sendNow } from "@/lib/email/mailbox";
 import { MissingIntegrationError } from "@/lib/integrations/credentials";
 import { readStoredFile } from "@/lib/storage";
 import { buildSystemPrompt, buildUserPrompt, parseEmail, type Language } from "./prompt";
@@ -92,69 +93,147 @@ export async function deleteDraft(userId: string, id: string) {
   await db.delete(emailDrafts).where(and(eq(emailDrafts.userId, userId), eq(emailDrafts.id, id)));
 }
 
-/**
- * Saves the email in the user's mailbox Drafts folder, with the CV attached,
- * and records a spontaneous application in "preparing". Nothing is sent:
- * the user reviews and sends from their mail app, then marks it as sent.
- */
-export async function saveDraftToMailbox(userId: string, id: string) {
+/** The CV in the email's language plus every document marked as an attachment (recommendation letter). */
+export async function outreachAttachments(userId: string, resumeId: string | null, language: "fr" | "en") {
+  const [cv] = resumeId
+    ? await db
+        .select()
+        .from(schema.resumes)
+        .where(and(eq(schema.resumes.userId, userId), eq(schema.resumes.id, resumeId)))
+    : [await pickResume(userId, language)];
+  const docs = [...(cv ? [cv] : []), ...(await listResumes(userId, "attachment"))];
+  return Promise.all(docs.map(async (d) => ({ filename: d.fileName, content: await readStoredFile(d.storagePath) })));
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** One spontaneous application per company, however many drafts; moved to `status` when it moves forward. */
+async function linkApplication(
+  tx: Tx,
+  userId: string,
+  draft: typeof emailDrafts.$inferSelect,
+  status: "preparing" | "applied",
+) {
+  let applicationId = draft.applicationId;
+  if (!applicationId && draft.companyId) {
+    const [existing] = await tx
+      .select({ id: applications.id })
+      .from(applications)
+      .where(
+        and(
+          eq(applications.userId, userId),
+          eq(applications.companyId, draft.companyId),
+          eq(applications.kind, "spontaneous"),
+        ),
+      )
+      .limit(1);
+    applicationId = existing?.id ?? null;
+  }
+  if (!applicationId && draft.companyId) {
+    const company = await getCompany(userId, draft.companyId);
+    const [app] = await tx
+      .insert(applications)
+      .values({
+        userId,
+        companyId: draft.companyId,
+        contactId: draft.contactId,
+        kind: "spontaneous",
+        title: `Candidature spontanée, ${company?.name ?? ""}`.trim(),
+        status,
+        source: "email",
+        appliedAt: status === "applied" ? sql`now()` : null,
+      })
+      .returning({ id: applications.id });
+    await tx.insert(applicationEvents).values({ userId, applicationId: app.id, toStatus: status });
+    return app.id;
+  }
+  if (applicationId) {
+    const [app] = await tx
+      .select({ status: applications.status })
+      .from(applications)
+      .where(eq(applications.id, applicationId));
+    if (app && ["to_apply", "preparing", "saved", "discovered"].includes(app.status)) {
+      await tx
+        .update(applications)
+        .set({ status: "applied", appliedAt: sql`coalesce(${applications.appliedAt}, now())` })
+        .where(eq(applications.id, applicationId));
+      await tx.insert(applicationEvents).values({ userId, applicationId, fromStatus: app.status, toStatus: "applied" });
+    }
+  }
+  return applicationId;
+}
+
+async function loadDraft(userId: string, id: string) {
   const [draft] = await db
     .select()
     .from(emailDrafts)
     .where(and(eq(emailDrafts.userId, userId), eq(emailDrafts.id, id)));
   if (!draft) throw new Error("Brouillon introuvable.");
   if (!draft.toEmail) throw new Error("Ajoute l'adresse du destinataire.");
+  if (draft.status === "sent" || draft.status === "sending") throw new Error("Ce mail est déjà parti.");
+  return draft;
+}
 
-  const resume = draft.resumeId
-    ? (await db.select().from(schema.resumes).where(eq(schema.resumes.id, draft.resumeId)))[0]
-    : await getDefaultResume(userId);
-  const attachments = resume ? [{ filename: resume.fileName, content: await readStoredFile(resume.storagePath) }] : [];
-
+/**
+ * Saves the email in the user's mailbox Drafts folder, with the CV and the other documents,
+ * and records a spontaneous application in "preparing". Nothing is sent.
+ */
+export async function saveDraftToMailbox(userId: string, id: string) {
+  const draft = await loadDraft(userId, id);
+  const attachments = await outreachAttachments(userId, draft.resumeId, draft.language as "fr" | "en");
+  const { bcc } = await getOutreachSettings(userId);
   const folder = await saveDraft(userId, {
-    to: draft.toEmail,
+    to: draft.toEmail!,
+    bcc,
     subject: draft.subject,
     text: draft.body,
     attachments,
   });
-
   await db.transaction(async (tx) => {
-    let applicationId = draft.applicationId;
-    if (!applicationId && draft.companyId) {
-      // One spontaneous application per company, however many drafts.
-      const [existing] = await tx
-        .select({ id: applications.id })
-        .from(applications)
-        .where(
-          and(
-            eq(applications.userId, userId),
-            eq(applications.companyId, draft.companyId),
-            eq(applications.kind, "spontaneous"),
-          ),
-        )
-        .limit(1);
-      applicationId = existing?.id ?? null;
-    }
-    if (!applicationId && draft.companyId) {
-      const company = await getCompany(userId, draft.companyId);
-      const [app] = await tx
-        .insert(applications)
-        .values({
-          userId,
-          companyId: draft.companyId,
-          contactId: draft.contactId,
-          kind: "spontaneous",
-          title: `Candidature spontanée, ${company?.name ?? ""}`.trim(),
-          status: "preparing",
-          source: "email",
-        })
-        .returning({ id: applications.id });
-      applicationId = app.id;
-      await tx.insert(applicationEvents).values({ userId, applicationId, toStatus: "preparing" });
-    }
+    const applicationId = await linkApplication(tx, userId, draft, "preparing");
     await tx
       .update(emailDrafts)
       .set({ status: "in_mailbox", mailboxFolder: folder, savedToMailboxAt: sql`now()`, applicationId })
       .where(eq(emailDrafts.id, draft.id));
   });
-  return { folder, attached: attachments.length > 0 };
+  return { folder, attached: attachments.length };
+}
+
+/** Sends the email now (the user clicked "Envoyer" on this one), then records the application as sent. */
+export async function sendOutreachDraft(userId: string, id: string) {
+  const draft = await loadDraft(userId, id);
+  // Claim the draft before sending, so a double click or a second tab cannot send it twice.
+  const [claimed] = await db
+    .update(emailDrafts)
+    .set({ status: "sending" })
+    .where(and(eq(emailDrafts.id, draft.id), notInArray(emailDrafts.status, ["sent", "sending"])))
+    .returning({ id: emailDrafts.id });
+  if (!claimed) throw new Error("Ce mail est déjà en cours d'envoi ou parti.");
+  let sent = false;
+  try {
+    const attachments = await outreachAttachments(userId, draft.resumeId, draft.language as "fr" | "en");
+    const { bcc } = await getOutreachSettings(userId);
+    await sendNow(userId, { to: draft.toEmail!, bcc, subject: draft.subject, text: draft.body, attachments });
+    sent = true;
+    await db
+      .update(emailDrafts)
+      .set({ status: "sent", sentAt: sql`now()` })
+      .where(eq(emailDrafts.id, draft.id));
+    // The mail is out: recording the application must not make it look unsent.
+    await db
+      .transaction(async (tx) => {
+        const applicationId = await linkApplication(tx, userId, draft, "applied");
+        await tx.update(emailDrafts).set({ applicationId }).where(eq(emailDrafts.id, draft.id));
+      })
+      .catch(() => undefined);
+    return { attached: attachments.length, bcc };
+  } catch (err) {
+    // Once the mail is out, the draft stays locked ("sending" at worst): never sendable again.
+    if (sent) return { attached: 0, bcc: "" };
+    await db
+      .update(emailDrafts)
+      .set({ status: draft.status })
+      .where(and(eq(emailDrafts.id, draft.id), eq(emailDrafts.status, "sending")));
+    throw err;
+  }
 }

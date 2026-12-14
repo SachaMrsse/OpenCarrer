@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { followUpDate, matchesFilters, pickDecisionMaker } from "./targets";
+import { followUpDate, matchesFilters, pickDecisionMaker, roleRank } from "./targets";
 
 const c = (o: Partial<Parameters<typeof pickDecisionMaker>[0][number]>) => ({
   fullName: "X Y",
@@ -20,6 +20,17 @@ describe("targets", () => {
     ]);
     expect(pick?.fullName).toBe("Veri Fied");
     expect(pickDecisionMaker([])).toBeNull();
+  });
+  it("writes to talent acquisition and HR before founders", () => {
+    const pick = pickDecisionMaker([
+      c({ fullName: "Ce O", title: "CEO & Co-founder", email: "ceo@a.fr", emailStatus: "verified" }),
+      c({ fullName: "Ta Lent", title: "Talent Acquisition Manager", email: "ta@a.fr", emailStatus: "guessed" }),
+      c({ fullName: "Bad Mail", title: "Recruiter", email: "x@a.fr", emailStatus: "invalid" }),
+    ]);
+    expect(pick?.fullName).toBe("Ta Lent");
+    expect(
+      ["Chargée de recrutement", "DRH", "Head of People", "Responsable RH", "Fondateur", "Sales"].map(roleRank),
+    ).toEqual([0, 1, 1, 2, 3, 4]);
   });
   it("follows up 7 days after sending, only while waiting", () => {
     const sent = new Date("2026-12-01T10:00:00Z");

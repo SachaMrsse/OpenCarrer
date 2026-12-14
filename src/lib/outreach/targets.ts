@@ -13,12 +13,38 @@ export interface TargetContact {
 // Which address to show first: the most trustworthy one.
 const RANK: Record<string, number> = { verified: 0, provided: 1, found: 2, guessed: 3, unknown: 4, invalid: 5 };
 
-/** The decision-maker shown on the line: has an email first, then the most reliable, then Hunter's confidence. */
+/**
+ * Who should receive a spontaneous application, from the title: 0 talent acquisition and
+ * recruiters, 1 HR heads (DRH, Head of People), 2 other HR, 3 founders and executives,
+ * 4 everyone else.
+ */
+export function roleRank(title: string | null | undefined): number {
+  const t = (title ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  if (!t) return 4;
+  if (/talent|recrut|recruit|sourcing|campus|acquisition des talents/.test(t)) return 0;
+  if (
+    /\bdrh\b|head of (people|hr|human)|chief people|people director|(hr|people) director|directeur.*(ressources humaines|rh)|directrice.*(ressources humaines|rh)|vp (people|hr)|cpo\b/.test(
+      t,
+    )
+  )
+    return 1;
+  if (/\brh\b|\bhr\b|ressources humaines|human resources|people|hrbp|charge.* rh/.test(t)) return 2;
+  if (
+    /founder|fondat|\bceo\b|\bcoo\b|managing (director|partner)|directeur general|president|\bpartner\b|associe/.test(t)
+  )
+    return 3;
+  return 4;
+}
+
+const usable = (c: TargetContact) => Boolean(c.email) && c.emailStatus !== "invalid";
+
+/** The person to write to: someone with a usable email, talent acquisition and HR first, then the most reliable address. */
 export function pickDecisionMaker<T extends TargetContact>(list: T[]): T | null {
   if (list.length === 0) return null;
   return [...list].sort(
     (a, b) =>
-      Number(!a.email) - Number(!b.email) ||
+      Number(!usable(a)) - Number(!usable(b)) ||
+      roleRank(a.title) - roleRank(b.title) ||
       (RANK[a.emailStatus] ?? 9) - (RANK[b.emailStatus] ?? 9) ||
       (b.confidence ?? 0) - (a.confidence ?? 0) ||
       Number(!a.fullName.includes(" ")) - Number(!b.fullName.includes(" ")),

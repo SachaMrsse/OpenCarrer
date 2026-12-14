@@ -179,7 +179,7 @@ export function ImportPanel({
                     value={analysis.mapping[f.key] ?? ""}
                     onChange={(e) => remap(f.key, e.target.value)}
                     disabled={pending}
-                    className="h-7 w-36 truncate rounded border border-border bg-surface px-1.5 text-xs"
+                    className="ui-select appearance-none pr-7 h-7 w-36 truncate rounded border border-border bg-surface pl-2 text-xs"
                   >
                     <option value="">—</option>
                     {analysis.headers.map((h, i) => (

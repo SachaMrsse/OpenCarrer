@@ -110,6 +110,8 @@ export const resumes = pgTable(
     sizeBytes: integer("size_bytes").notNull(),
     extractedText: text("extracted_text"),
     isDefault: boolean("is_default").notNull().default(false),
+    // "cv", or "attachment": another document joined to every outreach email (a recommendation letter).
+    kind: text("kind").notNull().default("cv"),
     ...timestamps,
   },
   (t) => [index("resumes_user_idx").on(t.userId)],
@@ -306,6 +308,7 @@ export const emailDrafts = pgTable(
     generatedBy: text("generated_by"),
     mailboxFolder: text("mailbox_folder"),
     savedToMailboxAt: timestamp("saved_to_mailbox_at", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [index("email_drafts_user_company_idx").on(t.userId, t.companyId)],

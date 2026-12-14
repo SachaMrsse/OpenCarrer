@@ -19,8 +19,8 @@ export async function extractPdfText(data: Buffer): Promise<string> {
 }
 
 /** Stores a PDF CV and its extracted text. The file itself is never modified. */
-export async function addResume(userId: string, file: File) {
-  if (file.size > MAX_RESUME_BYTES) throw new Error("Le CV dépasse 5 Mo.");
+export async function addResume(userId: string, file: File, kind: DocumentKind = "cv") {
+  if (file.size > MAX_RESUME_BYTES) throw new Error("Le fichier dépasse 5 Mo.");
   const data = Buffer.from(await file.arrayBuffer());
   if (data.subarray(0, 5).toString("latin1") !== "%PDF-") throw new Error("Le fichier n'est pas un PDF.");
   let text: string | null = null;
@@ -30,7 +30,7 @@ export async function addResume(userId: string, file: File) {
     text = null;
   }
   const storagePath = await saveFile(userId, data, "pdf");
-  const existing = await listResumes(userId);
+  const existing = await listResumes(userId, kind);
   try {
     const [row] = await db
       .insert(resumes)
@@ -41,7 +41,8 @@ export async function addResume(userId: string, file: File) {
         storagePath,
         sizeBytes: data.length,
         extractedText: text,
-        isDefault: existing.length === 0,
+        isDefault: kind === "cv" && existing.length === 0,
+        kind,
       })
       .returning();
     return row;
@@ -51,8 +52,15 @@ export async function addResume(userId: string, file: File) {
   }
 }
 
-export function listResumes(userId: string) {
-  return db.select().from(resumes).where(eq(resumes.userId, userId)).orderBy(desc(resumes.createdAt));
+/** "cv": the CVs (one is picked per email). "attachment": documents joined to every outreach email. */
+export type DocumentKind = "cv" | "attachment";
+
+export function listResumes(userId: string, kind: DocumentKind = "cv") {
+  return db
+    .select()
+    .from(resumes)
+    .where(and(eq(resumes.userId, userId), eq(resumes.kind, kind)))
+    .orderBy(desc(resumes.createdAt));
 }
 
 export async function getDefaultResume(userId: string) {

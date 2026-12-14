@@ -75,7 +75,8 @@ export async function findContactsAction(_prev: ActionResult, form: FormData): P
     const r = await findCompanyContacts(user.id, id);
     refresh(id);
     if (r.found === 0) return "Aucun décideur trouvé chez Hunter (recherche non facturée).";
-    return `${r.created} nouveaux contacts, ${r.known} déjà connus (1 recherche Hunter facturée).`;
+    const via = r.linkedinFound ? `, dont ${r.linkedinFound} trouvés sur LinkedIn` : "";
+    return `${r.created} nouveaux contacts${via}, ${r.known} déjà connus (${r.creditsUsed} crédit${r.creditsUsed > 1 ? "s" : ""} Hunter${r.exaSearches ? ", 1 recherche Exa" : ""}).`;
   });
 }
 
@@ -166,7 +167,7 @@ export async function saveDraftAction(_prev: ActionResult, form: FormData): Prom
     }
     const r = await saveDraftToMailbox(user.id, parsed.data.id);
     refresh(field(form, "companyId") || undefined);
-    return `Brouillon créé dans « ${r.folder} »${r.attached ? " avec ton CV" : " (sans CV : ajoute-le dans Profil)"}. Relis-le et envoie-le depuis ta boîte.`;
+    return `Brouillon créé dans « ${r.folder} »${r.attached ? ` avec ${r.attached} pièce${r.attached > 1 ? "s" : ""} jointe${r.attached > 1 ? "s" : ""}` : " (sans CV : ajoute-le dans Profil)"}. Relis-le et envoie-le depuis ta boîte.`;
   });
 }
 

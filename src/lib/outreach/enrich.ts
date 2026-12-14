@@ -14,6 +14,9 @@ export { siteMatches } from "./site-match";
 
 const { companies, contacts } = schema;
 const SITE_TRIED = "site-tried";
+// Talent acquisition or HR, as in roleRank: a company that already has one with an email is done.
+const HR_TITLE =
+  "(talent|recrut|recruit|sourcing|\\mdrh\\M|\\mrh\\M|\\mhr\\M|people|ressources humaines|human resources)";
 
 export async function ready(userId: string, id: string) {
   const cred = await resolveCredential(userId, getIntegration(id)!);
@@ -31,7 +34,7 @@ export interface EnrichReport {
 }
 
 /**
- * Companies that still need a decision-maker's email, best first (priority A, then score).
+ * Companies that still need a talent acquisition or HR email, best first (priority A, then score).
  * Already found, already tried and, unless asked, big groups (where a cold email to HR rarely
  * works) are left out: no credit is spent on them.
  */
@@ -53,6 +56,8 @@ export async function enrichQueue(userId: string, tier?: TierId) {
         sql`not exists (
           select 1 from ${contacts}
           where ${contacts.companyId} = ${companies.id} and ${contacts.email} is not null
+            and ${contacts.emailStatus} <> 'invalid'
+            and ${contacts.title} ~* ${HR_TITLE}
         )`,
         sql`not (${companies.tags} @> array['enrich-tried']::text[])`,
       ),
@@ -93,6 +98,7 @@ export async function enrichCompanies(userId: string, limit = 10, tier?: TierId)
         const r = await findCompanyContacts(userId, c.id);
         report.contacts += r.created;
         report.hunterCredits += r.creditsUsed;
+        report.exaSearches += r.exaSearches;
         if (r.domainFound) report.websites++;
         if (r.mismatch)
           report.notes.push(

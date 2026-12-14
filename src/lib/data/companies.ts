@@ -193,6 +193,7 @@ export async function spontaneousTargets(userId: string) {
   const [cs, as] = await Promise.all([
     db
       .select({
+        id: contacts.id,
         companyId: contacts.companyId,
         fullName: contacts.fullName,
         title: contacts.title,

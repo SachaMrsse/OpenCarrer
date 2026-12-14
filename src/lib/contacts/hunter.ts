@@ -120,3 +120,20 @@ export function emailStatusFromVerifier(status: VerifierResult["status"], previo
   if (status === "invalid") return "invalid";
   return previous === "verified" ? "found" : previous;
 }
+
+export interface EmailFinderResult {
+  email: string | null;
+  score: number | null;
+  position: string | null;
+  linkedin_url: string | null;
+  verification: { date: string | null; status: string | null } | null;
+}
+
+/** One named person's address (Hunter charges 1 credit only when it finds one). */
+export function emailFinder(apiKey: string, p: { domain: string; firstName: string; lastName: string }) {
+  return call<EmailFinderResult>(apiKey, "email-finder", {
+    domain: p.domain,
+    first_name: p.firstName,
+    last_name: p.lastName,
+  });
+}

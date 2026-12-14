@@ -32,7 +32,7 @@ export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLS
   return (
     <select
       className={cn(
-        "h-9 rounded-md border border-border bg-surface px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
+        "ui-select h-9 appearance-none rounded-md border border-border bg-surface pr-8 pl-3 text-sm leading-none text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
         className,
       )}
       {...props}

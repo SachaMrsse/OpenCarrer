@@ -1,5 +1,6 @@
 import "server-only";
 import { ImapFlow } from "imapflow";
+import { createTransport } from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 import type { VerifyResult } from "@/lib/integrations/types";
 
@@ -106,6 +107,8 @@ export async function verifyEmail(conn: EmailConnection): Promise<VerifyResult> 
 
 export interface DraftInput {
   to: string;
+  /** Hidden copy, kept in the draft so it is used when the draft is sent. */
+  bcc?: string;
   subject: string;
   text: string;
   attachments?: { filename: string; content: Buffer }[];
@@ -113,15 +116,17 @@ export interface DraftInput {
 
 /** Saves a draft in the mailbox. Returns the Drafts folder used. */
 export async function createDraft(conn: EmailConnection, draft: DraftInput): Promise<string> {
-  const raw = await new MailComposer({
+  const node = new MailComposer({
     from: conn.user,
     to: draft.to,
+    bcc: draft.bcc || undefined,
     subject: draft.subject,
     text: draft.text,
     attachments: draft.attachments,
-  })
-    .compile()
-    .build();
+  }).compile();
+  // A draft keeps its Bcc line, otherwise the hidden copy is lost when it is sent later.
+  node.keepBcc = true;
+  const raw = await node.build();
 
   const c = client(conn);
   await c.connect();
@@ -133,4 +138,40 @@ export async function createDraft(conn: EmailConnection, draft: DraftInput): Pro
   } finally {
     await c.logout().catch(() => c.close());
   }
+}
+
+// Known providers whose SMTP server is not simply "imap." -> "smtp." on port 465.
+const SMTP_SERVERS: Record<string, { host: string; port: number }> = {
+  "outlook.office365.com": { host: "smtp.office365.com", port: 587 },
+  "imap-mail.outlook.com": { host: "smtp-mail.outlook.com", port: 587 },
+  "imap.mail.me.com": { host: "smtp.mail.me.com", port: 587 },
+};
+
+/** SMTP server next to an IMAP one: imap.gmail.com -> smtp.gmail.com:465; otherwise the same host on 587 (STARTTLS). */
+export function smtpFor(imapHost: string): { host: string; port: number } {
+  const h = imapHost.trim().toLowerCase();
+  if (SMTP_SERVERS[h]) return SMTP_SERVERS[h];
+  if (h.startsWith("imap.")) return { host: h.replace(/^imap\./, "smtp."), port: 465 };
+  return { host: h, port: 587 };
+}
+
+/** Sends the email through the mailbox's SMTP server, with the same app password. Returns the message id. */
+export async function sendMail(conn: EmailConnection, mail: DraftInput & { from?: string }): Promise<string> {
+  const smtp = smtpFor(conn.host);
+  const transport = createTransport({
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.port === 465,
+    requireTLS: smtp.port !== 465,
+    auth: { user: conn.user, pass: conn.password },
+  });
+  const info = await transport.sendMail({
+    from: mail.from ?? conn.user,
+    to: mail.to,
+    bcc: mail.bcc || undefined,
+    subject: mail.subject,
+    text: mail.text,
+    attachments: mail.attachments,
+  });
+  return info.messageId;
 }

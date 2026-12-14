@@ -105,6 +105,44 @@ with or without email, free text. They live in the URL.
 - a quota or key error stops the batch at once;
 - without Hunter, Exa is used only to find missing websites.
 
+## Finding the people to write to
+
+Spontanées > "Trouver les décideurs". The goal is talent acquisition or HR, not a generic address:
+
+1. One Hunter domain search (departments hr, executive, management, 5 addresses at most). Without a site,
+   Hunter searches by company name and the site is kept when it matches.
+2. If no talent acquisition or HR person with an email came back, one Exa "people" search finds their
+   LinkedIn profile (kept only if the profile names the company), then Hunter Email Finder looks for that
+   person's address (charged only when found, 2 people at most).
+3. Who is shown and written to: a usable email first, then talent acquisition, then HR heads (DRH, Head of
+   People), other HR, founders and executives (`roleRank` in `src/lib/outreach/targets.ts`).
+
+Companies that already have a talent acquisition or HR email, or were already tried, are skipped.
+
+## Sending spontaneous applications
+
+Paramètres > Message holds one template per language (French for a company in France, English otherwise),
+a signature, a hidden copy (Bcc) and the documents joined to every email besides the CV (a recommendation
+letter). Placeholders: `{{prenom}}`, `{{entreprise}}`, `{{accroche}}`, `{{objet}}`, `{{poste}}`,
+`{{presentation}}`.
+
+Spontanées > "À envoyer" goes through the companies one by one. "Préparer le message" runs one Exa news
+search and asks the AI for a subject and a one or two sentence hook based on a dated fact; the hook may not
+describe the candidate and nothing may be invented. The user reads and edits, then chooses:
+
+- **Envoyer**: sent now through the Gmail / IMAP mailbox's SMTP server (same app password), with the Bcc and
+  the attachments; the spontaneous application becomes "Envoyée".
+- **Mettre en brouillon**: saved in the mailbox Drafts folder (Gmail, IMAP or Outlook), Bcc kept.
+- **Passer**: left out of the list (tag `outreach-skip`), still in the targets.
+
+Nothing is ever sent without that click. Outlook is connected for drafts only.
+
+## Duplicate companies
+
+After every import, companies with the same cleaned name ("Speedinvest (Paris)" and "Speedinvest") or the same
+domain are merged: people, applications and drafts move to the one with a category, empty fields are filled
+from the others (`src/lib/data/dedupe.ts`).
+
 ## Applications import and export (Excel)
 
 Candidatures > "Importer mon fichier de suivi". Recognized columns: Entreprise, Poste, Type (offer or
