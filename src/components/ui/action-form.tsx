@@ -21,7 +21,7 @@ export function ActionForm({
   children?: React.ReactNode;
   submit: string;
   pendingLabel?: string;
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: "primary" | "ink" | "secondary" | "ghost" | "danger";
   className?: string;
   hidden?: Record<string, string>;
 }) {

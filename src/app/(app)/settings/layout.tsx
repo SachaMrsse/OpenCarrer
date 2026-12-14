@@ -5,7 +5,7 @@ import { SignOutButton } from "@/components/settings/sign-out-button";
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <PageHeader title="Paramètres" actions={<SignOutButton />} />
+      <PageHeader eyebrow="Compte" title="Paramètres" actions={<SignOutButton />} />
       <SettingsTabs />
       {children}
     </>

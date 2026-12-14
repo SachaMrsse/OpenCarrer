@@ -58,7 +58,7 @@ export function LoginForm({ allowSignup }: { allowSignup: boolean }) {
         {mode === "signup" && <p className="text-xs text-muted-foreground">10 caractères minimum.</p>}
       </div>
       {error && <p className="text-sm text-danger">{error}</p>}
-      <Button type="submit" variant="primary" className="w-full" disabled={pending}>
+      <Button type="submit" variant="ink" className="w-full" disabled={pending}>
         {pending ? "…" : mode === "signin" ? "Se connecter" : "Créer le compte"}
       </Button>
       {allowSignup && (

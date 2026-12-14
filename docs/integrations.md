@@ -80,13 +80,30 @@ incomplete rows. Companies are created on the way and matched by domain, then by
 
 Spontanées > "Importer ma liste". Every tab holding a list is read (a title row above the headers is fine);
 summary tabs are skipped and tabs that track job offers (a "Lien de l'offre" column) are unchecked by default.
+Columns from different tabs are aligned by meaning ("Fiabilite" and "Fiabilité du mail" are the same field).
 A row may name only the company: it becomes a followed company to prospect. Cells such as "À identifier" or "?"
-are treated as empty. Ross keeps the company, website, decision maker, role, email, LinkedIn, city, category and
-notes, and ignores the other columns (scores, formulas).
+are treated as empty.
 
-"Compléter" then works in batches of 5 to 25 followed companies: one Exa search finds the official website (kept
-only when the domain matches the company name), then Hunter looks for HR, recruiters and executives with a public
-email. Companies already tried are not retried. Nothing is guessed: an unsure website is left empty and listed.
+Ross keeps: company, website, decision maker, role, email and its reliability ("Publié" becomes "Trouvé",
+"Probable" becomes "Supposé", never "Vérifié"), LinkedIn, city, country, sector, target (GTM, VC...), priority,
+score, what the company does, the recent signal and the approach angle. The tab name sets the **category**:
+Émergentes, Reconnues, Très connues, Tech et labs (`src/lib/outreach/tiers.ts`). The country is filled only for
+places that are clearly French; otherwise it stays empty.
+
+The Spontanées page shows one folder card per category and one table line per company: category, company,
+decision maker, email with its status, LinkedIn (profile, or a free LinkedIn search link), follow-up date
+(7 days after "Envoyée", while no answer came back) and status. Filters: category, country, target, priority,
+with or without email, free text. They live in the URL.
+
+"Trouver les décideurs" works in batches of 5 to 25 and spends as little as possible:
+
+- one Hunter search per company (departments hr, executive and management together, 5 addresses at most), by
+  domain, or by company name when the site is unknown (Hunter resolves it; the site is kept only if it matches);
+- Hunter charges only searches that return someone; companies that already have an email, or were already
+  tried, are never searched again;
+- priority A and high scores first; "Très connues" (big groups) are left out unless chosen explicitly;
+- a quota or key error stops the batch at once;
+- without Hunter, Exa is used only to find missing websites.
 
 ## Applications import and export (Excel)
 
@@ -99,10 +116,11 @@ column names the importers recognize, so a file can go out and back in. Demo dat
 
 ## Hunter
 
-Finds public professional emails per company domain: HR / talent acquisition first, then founders and
-executives when the company has few HR contacts. Each contact keeps its Hunter confidence score and the public
+Finds public professional emails per company: HR, founders and executives in a single search (5 addresses at
+most, since some plans charge per address shown). Each contact keeps its Hunter confidence score and the public
 pages the address was seen on. Statuses: "Trouvé, non vérifié", "Supposé" (pattern-based), "Vérifié" (only after
-Hunter's verifier says valid), "Invalide". Costs: account check free, domain search 1 credit, verification 0.5.
+Hunter's verifier says valid), "Invalide". Costs: account check free; a search is charged only when it returns at least one address (one search, or one
+credit per address on per-address plans); verification 0.5.
 Key: hunter.io/api-keys, then `HUNTER_API_KEY` or Paramètres.
 
 ## Exa

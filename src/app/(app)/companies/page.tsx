@@ -31,7 +31,8 @@ export default async function CompaniesPage({
   return (
     <>
       <PageHeader
-        title="Contacts"
+        eyebrow="Contacts · Entreprises"
+        title="Les entreprises que tu suis"
         description="Les entreprises que tu suis et que tu apprécies. Une entreprise n'existe qu'une fois (dédoublonnage par domaine)."
         actions={
           <>

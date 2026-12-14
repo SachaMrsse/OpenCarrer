@@ -19,7 +19,7 @@ export function JobSearch({ defaultQuery }: { defaultQuery: string }) {
           className="min-w-72 flex-1"
           placeholder="ex. stage go-to-market startup IA Paris 2027"
         />
-        <Button type="submit" variant="primary" disabled={pending}>
+        <Button type="submit" variant="ink" disabled={pending}>
           {pending ? "Recherche…" : "Chercher des offres"}
         </Button>
       </form>

@@ -29,6 +29,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader
+        eyebrow="Recherche"
         title={q ? `« ${q} »` : "Recherche"}
         description={
           q

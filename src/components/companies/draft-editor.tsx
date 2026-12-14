@@ -55,7 +55,7 @@ export function DraftEditor({ d }: { d: DraftItem }) {
         className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" name="intent" value="mailbox" size="sm" variant="primary" disabled={pending}>
+        <Button type="submit" name="intent" value="mailbox" size="sm" variant="ink" disabled={pending}>
           {inMailbox ? "Recréer le brouillon dans ma boîte" : "Créer le brouillon dans ma boîte"}
         </Button>
         <Button type="submit" name="intent" value="save" size="sm" disabled={pending}>

@@ -165,6 +165,13 @@ export const companies = pgTable(
     sector: text("sector"),
     sizeRange: text("size_range"),
     location: text("location"),
+    country: text("country"),
+    // Spontaneous targeting: emergente | reconnue | tres_connue | tech_labs (see lib/outreach/tiers.ts).
+    tier: text("tier"),
+    // The track this company is a target for (GTM, VC, Finance...), priority A/B/C and a 0-100 score.
+    target: text("target"),
+    priority: text("priority"),
+    score: integer("score"),
     careersUrl: text("careers_url"),
     // What the company does and why it matters, extracted from its site (Exa).
     intel: text("intel"),
@@ -185,6 +192,7 @@ export const companies = pgTable(
       .on(t.userId, t.domain)
       .where(sql`${t.domain} is not null`),
     index("companies_user_name_idx").on(t.userId, t.name),
+    index("companies_user_tier_idx").on(t.userId, t.tier),
   ],
 );
 

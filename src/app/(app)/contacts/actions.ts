@@ -15,7 +15,7 @@ import {
 import { parseSpreadsheet } from "@/lib/import/parse";
 
 const fieldKeys = IMPORT_FIELDS.map((f) => f.key) as [string, ...string[]];
-const MappingSchema = z.record(z.enum(fieldKeys), z.number().int().min(0).max(200));
+const MappingSchema = z.partialRecord(z.enum(fieldKeys), z.number().int().min(0).max(200));
 
 export interface ImportAnalysis {
   ok: true;

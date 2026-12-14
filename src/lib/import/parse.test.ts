@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
-import { parseCsv, parseSpreadsheet } from "./parse";
+import { mergeTables, parseCsv, parseSpreadsheet } from "./parse";
 
 describe("parseSpreadsheet (xlsx)", () => {
   it("keeps columns after an empty column and reads rich-text hyperlinks", async () => {
@@ -17,8 +17,9 @@ describe("parseSpreadsheet (xlsx)", () => {
     ws.getCell("D2").value = "jane@acme.fr";
     const file = new File([Buffer.from(await wb.xlsx.writeBuffer())], "t.xlsx");
     const sheet = await parseSpreadsheet(file);
-    expect(sheet.headers).toEqual(["Nom", "", "Poste", "Email"]);
-    expect(sheet.rows[0]).toEqual(["Jane Doe", "", "CTO", "jane@acme.fr"]);
+    // "Onglet" (the tab name) is appended to every table.
+    expect(sheet.headers).toEqual(["Nom", "", "Poste", "Email", "Onglet"]);
+    expect(sheet.rows[0]).toEqual(["Jane Doe", "", "CTO", "jane@acme.fr", "S"]);
   });
 });
 
@@ -55,5 +56,16 @@ describe("findTable / mergeTables", () => {
       ["Kyutai", "Paris", ""],
       ["Tehtris", "Bordeaux", "8"],
     ]);
+  });
+});
+
+describe("mergeTables, columns with different names", () => {
+  it("aligns columns that mean the same field", () => {
+    const m = mergeTables([
+      { headers: ["Entreprise", "Mail", "Fiabilité du mail"], rows: [["A", "a@a.fr", "Probable"]] },
+      { headers: ["Entreprise", "Mail", "Fiabilite"], rows: [["B", "b@b.fr", "Publié"]] },
+    ]);
+    expect(m.headers).toEqual(["Entreprise", "Mail", "Fiabilité du mail"]);
+    expect(m.rows[1]).toEqual(["B", "b@b.fr", "Publié"]);
   });
 });

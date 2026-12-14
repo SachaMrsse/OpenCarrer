@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { normalizeDomain } from "@/lib/import/mapping";
+import { followUpDate, pickDecisionMaker } from "@/lib/outreach/targets";
 
 const { companies, contacts, applications, emailDrafts } = schema;
 
@@ -169,3 +170,64 @@ export async function spontaneousPipeline(userId: string) {
     };
   });
 }
+
+/** Followed companies with their decision-maker and where the application stands: the spontaneous table. */
+export async function spontaneousTargets(userId: string) {
+  const followed = await db
+    .select({
+      id: companies.id,
+      name: companies.name,
+      domain: companies.domain,
+      location: companies.location,
+      country: companies.country,
+      tier: companies.tier,
+      target: companies.target,
+      priority: companies.priority,
+      score: companies.score,
+      tags: companies.tags,
+    })
+    .from(companies)
+    .where(and(eq(companies.userId, userId), eq(companies.isFavorite, true)))
+    .orderBy(asc(companies.priority), desc(companies.score), asc(companies.name));
+  if (followed.length === 0) return [];
+  const [cs, as] = await Promise.all([
+    db
+      .select({
+        companyId: contacts.companyId,
+        fullName: contacts.fullName,
+        title: contacts.title,
+        email: contacts.email,
+        emailStatus: contacts.emailStatus,
+        linkedinUrl: contacts.linkedinUrl,
+        confidence: contacts.confidence,
+      })
+      .from(contacts)
+      .where(eq(contacts.userId, userId)),
+    db
+      .select({
+        id: applications.id,
+        companyId: applications.companyId,
+        status: applications.status,
+        appliedAt: applications.appliedAt,
+      })
+      .from(applications)
+      .where(and(eq(applications.userId, userId), eq(applications.kind, "spontaneous")))
+      .orderBy(desc(applications.updatedAt)),
+  ]);
+  const byCompany = new Map<string, typeof cs>();
+  for (const c of cs) if (c.companyId) byCompany.set(c.companyId, [...(byCompany.get(c.companyId) ?? []), c]);
+  return followed.map((c) => {
+    const people = byCompany.get(c.id) ?? [];
+    const app = as.find((a) => a.companyId === c.id) ?? null;
+    return {
+      ...c,
+      contact: pickDecisionMaker(people),
+      people: people.length,
+      emails: people.filter((p) => p.email).length,
+      application: app,
+      followUp: followUpDate(app?.status ?? null, app?.appliedAt ?? null),
+    };
+  });
+}
+
+export type SpontaneousTarget = Awaited<ReturnType<typeof spontaneousTargets>>[number];

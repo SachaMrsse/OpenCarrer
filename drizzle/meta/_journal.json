@@ -29,6 +29,13 @@
       "when": 1797245122455,
       "tag": "0003_profile_background",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797253429279,
+      "tag": "0004_company_targeting",
+      "breakpoints": true
     }
   ]
 }

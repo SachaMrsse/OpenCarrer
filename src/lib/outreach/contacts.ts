@@ -1,29 +1,51 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { domainSearch, emailStatusFromHunter, emailStatusFromVerifier, verifyAddress } from "@/lib/contacts/hunter";
-import { getCompany } from "@/lib/data/companies";
+import { getCompany, setCompanyWebsite } from "@/lib/data/companies";
+import { siteMatches } from "./site-match";
 import { db, schema } from "@/lib/db";
 import { requireCredential } from "@/lib/integrations/credentials";
 
 const { contacts } = schema;
 
+/** Decision-makers for a spontaneous application: people team, founders and executives, in one search. */
+export const DECISION_DEPARTMENTS = "hr,executive,management";
+/** Enough to pick a decision-maker; more addresses cost more on per-address plans. */
+export const CONTACTS_PER_SEARCH = 5;
+
 /**
- * Finds recruiters / HR first, then founders and executives (small companies
- * often have no HR team). Known addresses are skipped, never duplicated.
+ * Finds the people to write to with a single Hunter search: HR, founders and executives together.
+ * Without a website, Hunter searches by company name and the site it finds is kept when it matches.
+ * Known addresses are skipped, never duplicated.
  */
 export async function findCompanyContacts(userId: string, companyId: string) {
   const company = await getCompany(userId, companyId);
   if (!company) throw new Error("Entreprise introuvable.");
-  if (!company.domain) throw new Error("Ajoute d'abord le site web de l'entreprise (Hunter cherche par domaine).");
   const { secret } = await requireCredential(userId, "hunter");
 
-  const hr = await domainSearch(secret!, company.domain, { department: "hr", limit: 10 });
-  let emails = hr.emails;
-  let creditsUsed = 1;
-  if (emails.length < 3) {
-    const exec = await domainSearch(secret!, company.domain, { department: "executive,management", limit: 10 });
-    emails = [...emails, ...exec.emails];
-    creditsUsed++;
+  const r = await domainSearch(
+    secret!,
+    { domain: company.domain, company: company.name },
+    { department: DECISION_DEPARTMENTS, limit: CONTACTS_PER_SEARCH },
+  );
+  // Hunter charges only searches that return something.
+  const creditsUsed = r.emails.length > 0 ? 1 : 0;
+  let domainFound: string | null = null;
+  let mismatch: string | null = null;
+  let emails = r.emails;
+  if (!company.domain) {
+    if (r.domain && siteMatches(company.name, r.domain)) {
+      try {
+        await setCompanyWebsite(userId, companyId, r.domain);
+        domainFound = r.domain;
+      } catch {
+        // The site belongs to another followed company (a duplicate line): keep the people anyway.
+      }
+    } else if (emails.length > 0) {
+      // Hunter matched the name to another company: its people are not the ones to write to.
+      mismatch = r.domain ?? r.organization ?? "?";
+      emails = [];
+    }
   }
 
   let created = 0;
@@ -49,7 +71,16 @@ export async function findCompanyContacts(userId: string, companyId: string) {
       .returning({ id: contacts.id });
     created += inserted.length;
   }
-  return { found: emails.length, created, known: emails.length - created, creditsUsed, pattern: hr.pattern };
+  return {
+    found: emails.length,
+    created,
+    known: emails.length - created,
+    creditsUsed,
+    pattern: r.pattern,
+    domainFound,
+    /** Domain Hunter picked for the name when it did not match this company (people not saved). */
+    mismatch,
+  };
 }
 
 /** Checks one address with Hunter's verifier (0.5 credit). */

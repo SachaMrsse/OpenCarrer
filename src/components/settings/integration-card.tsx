@@ -83,7 +83,7 @@ export function IntegrationCard(p: IntegrationCardProps) {
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <a href="/api/oauth/microsoft/start" className={buttonVariants({ variant: "primary", size: "sm" })}>
+            <a href="/api/oauth/microsoft/start" className={buttonVariants({ variant: "ink", size: "sm" })}>
               {p.view.source === "user" ? "Reconnecter avec Microsoft" : "Se connecter avec Microsoft"}
             </a>
             {p.view.source === "user" && (
@@ -166,7 +166,7 @@ export function IntegrationCard(p: IntegrationCardProps) {
           )}
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Button type="submit" variant="primary" size="sm" disabled={saving || busy}>
+            <Button type="submit" variant="ink" size="sm" disabled={saving || busy}>
               {saving ? "Vérification…" : "Enregistrer et tester"}
             </Button>
             {configured && (

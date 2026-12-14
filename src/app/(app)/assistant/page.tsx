@@ -37,7 +37,8 @@ export default async function AssistantPage() {
   return (
     <>
       <PageHeader
-        title="Assistant"
+        eyebrow="Assistant"
+        title="Un document prêt pour chaque candidature"
         description="Choisis ce que tu veux, donne l'entreprise ou l'offre, Ross rédige à partir de ton profil. Rien n'est envoyé."
       />
       <div className="-mt-4 mb-8 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">

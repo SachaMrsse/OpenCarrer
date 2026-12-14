@@ -26,16 +26,22 @@ const CARD_H = 46;
 const MIN_HEIGHT = 380;
 
 const tone = (id: string) => `var(--flow-${NODE_TONES[id] ?? "neutral"})`;
+// Flows stay gray at rest, like a quiet map; losses are pink, the focused path turns blue.
+const isDrop = (id: string) => NODE_TONES[id] === "danger";
+const flowColor = (target: string, lit: boolean) =>
+  isDrop(target) ? "var(--flow-danger)" : lit ? "var(--flow-primary)" : "var(--flow-neutral)";
+// Column titles, left to right (the Sankey depth).
+const COLUMNS = ["Envoi", "Premier retour", "Entretiens", "Dernier tour", "Issue", "Suite"];
 const pct = (v: number, total: number) => (total ? `${Math.round((v / total) * 1000) / 10} %` : "–");
 
 function computeLayout(graph: FlowGraph, width: number, height: number, cardW: number) {
   return sankey<N, L>()
     .nodeId((d) => d.id)
-    .nodeWidth(6)
+    .nodeWidth(8)
     .nodePadding(CARD_H + 14)
     .nodeSort(null)
     .extent([
-      [1, 6],
+      [1, 30],
       [Math.max(width - cardW - 14, 240), height - 6],
     ])({
     nodes: graph.nodes.map((n) => ({ ...n })),
@@ -72,7 +78,7 @@ export function FlowDiagram({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const cardW = width < 900 ? 124 : 156;
+  const cardW = width < 900 ? 132 : 168;
   const total = graph.nodes.find((n) => n.id === "applications")?.value ?? 0;
 
   const layout = useMemo(() => {
@@ -104,20 +110,23 @@ export function FlowDiagram({
           <svg width={width} height={layout.height} role="img" aria-label="Flux des candidatures">
             <defs>
               <filter id="card-shadow" x="-20%" y="-30%" width="140%" height="170%">
-                <feDropShadow dx="0" dy="3" stdDeviation="5" floodColor="#0f172a" floodOpacity="0.08" />
+                <feDropShadow dx="0" dy="3" stdDeviation="5" floodColor="#0f172a" floodOpacity="0.07" />
               </filter>
-              {layout.links.map((l, i) => {
-                const s = l.source as SN;
-                const t = l.target as SN;
-                return (
-                  <linearGradient key={i} id={`flow-${i}`} gradientUnits="userSpaceOnUse" x1={s.x1} x2={t.x0}>
-                    <stop offset="0%" stopColor={tone(s.id)} />
-                    <stop offset="100%" stopColor={tone(t.id)} />
-                  </linearGradient>
-                );
-              })}
             </defs>
 
+            {[...new Set(layout.nodes.map((n) => n.depth ?? 0))].map((d) => {
+              const x = layout.nodes.find((n) => n.depth === d)?.x0 ?? 0;
+              return (
+                <text
+                  key={d}
+                  x={x}
+                  y={12}
+                  className="fill-muted-foreground font-mono text-[9.5px] tracking-[0.16em] uppercase"
+                >
+                  {COLUMNS[d] ?? `Étape ${d + 1}`}
+                </text>
+              );
+            })}
             <g fill="none">
               {layout.links.map((l, i) => {
                 const s = l.source as SN;
@@ -127,9 +136,9 @@ export function FlowDiagram({
                   <path
                     key={i}
                     d={sankeyLinkHorizontal()(l) ?? undefined}
-                    stroke={`url(#flow-${i})`}
+                    stroke={flowColor(t.id, Boolean(focusIds && lit))}
                     strokeWidth={Math.max(1.5, l.width ?? 1)}
-                    strokeOpacity={focusIds ? (lit ? 0.7 : 0.05) : 0.32}
+                    strokeOpacity={focusIds ? (lit ? 0.55 : 0.06) : isDrop(t.id) ? 0.3 : 0.38}
                     className="cursor-pointer transition-[stroke-opacity] duration-200"
                     onMouseEnter={() => setHover(t.id)}
                     onMouseLeave={() => setHover(null)}
@@ -164,7 +173,14 @@ export function FlowDiagram({
                     setMenu({ node: n, x: Math.min(x1 + 10, box.width - 230), y: cardY + CARD_H + 6 });
                   }}
                 >
-                  <rect x={x0} y={y0} width={x1 - x0} height={Math.max(3, y1 - y0)} rx={2} fill={tone(n.id)} />
+                  <rect
+                    x={x0}
+                    y={y0}
+                    width={x1 - x0}
+                    height={Math.max(3, y1 - y0)}
+                    rx={2}
+                    fill={isDrop(n.id) ? tone(n.id) : focusIds && lit ? "var(--flow-primary)" : tone(n.id)}
+                  />
                   <g transform={`translate(${x1 + 6}, ${cardY})`}>
                     <rect
                       width={cardW}
@@ -174,20 +190,21 @@ export function FlowDiagram({
                       strokeWidth={1}
                       filter="url(#card-shadow)"
                     />
-                    <circle cx={13} cy={17} r={3.5} fill={tone(n.id)} />
-                    <text x={23} y={21} className="fill-foreground text-[11.5px] font-medium">
+                    <rect x={9} y={9} width={18} height={18} rx={5} fill={tone(n.id)} fillOpacity={0.14} />
+                    <circle cx={18} cy={18} r={3} fill={tone(n.id)} />
+                    <text x={34} y={20} className="fill-foreground text-[11.5px] font-medium">
                       {n.label}
-                    </text>
-                    <text x={13} y={36} className="fill-muted-foreground text-[10.5px]">
-                      {n.value} candidature{n.value > 1 ? "s" : ""}
                     </text>
                     <text
                       x={cardW - 10}
-                      y={36}
+                      y={20}
                       textAnchor="end"
-                      className="fill-foreground text-[10.5px] font-semibold tabular-nums"
+                      className="fill-foreground text-[11px] font-semibold tabular-nums"
                     >
                       {pct(n.value, total)}
+                    </text>
+                    <text x={34} y={35} className="fill-muted-foreground text-[10.5px] tabular-nums">
+                      {n.value} candidature{n.value > 1 ? "s" : ""}
                     </text>
                   </g>
                 </g>

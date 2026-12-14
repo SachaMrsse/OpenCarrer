@@ -15,6 +15,9 @@ export interface Sheet {
 // Tabs that track applications to job offers, not target companies.
 const OFFER_COLUMN = /lien.*offre|job (url|link)/;
 
+/** True for a table that tracks applications (it has a link-to-offer column). */
+export const isTrackingTable = (headers: string[]) => headers.some((h) => OFFER_COLUMN.test(normalizeHeader(h)));
+
 function cellText(value: ExcelJS.CellValue): string {
   if (value === null || value === undefined) return "";
   if (value instanceof Date) return value.toISOString().slice(0, 10);
@@ -66,14 +69,28 @@ export function findTable(rows: string[][]): Sheet | null {
   return null;
 }
 
+/** Adds an "Onglet" column: the tab name often says what the rows are ("Spontanées émergentes"). */
+function withTab(table: Sheet | null, tab: string): Sheet | null {
+  if (!table || table.headers.some((h) => normalizeHeader(h) === "onglet")) return table;
+  return { headers: [...table.headers, "Onglet"], rows: table.rows.map((r) => [...r, tab]) };
+}
+
 /** Stacks several tables into one, aligning columns by header name. */
 export function mergeTables(tables: Sheet[]): Sheet {
+  // Columns are aligned by meaning when Ross recognizes them ("Fiabilite" and "Fiabilité du mail"
+  // are the same field), otherwise by header name.
+  const keyOf = (t: Sheet) => {
+    const fields = new Map(Object.entries(detectColumns(t.headers)).map(([f, i]) => [i as number, `field:${f}`]));
+    return (h: string, i: number) => fields.get(i) ?? normalizeHeader(h);
+  };
+  const first = keyOf(tables[0]);
   const headers = [...tables[0].headers];
-  const index = new Map(headers.map((h, i) => [normalizeHeader(h), i]));
+  const index = new Map(headers.map((h, i) => [first(h, i), i]));
   const rows: string[][] = [];
   for (const t of tables) {
-    const target = t.headers.map((h) => {
-      const key = normalizeHeader(h);
+    const keyFor = keyOf(t);
+    const target = t.headers.map((h, i) => {
+      const key = keyFor(h, i);
       if (!index.has(key)) {
         index.set(key, headers.length);
         headers.push(h);
@@ -129,7 +146,7 @@ export function parseCsv(text: string): string[][] {
  */
 export async function parseSpreadsheet(
   file: File,
-  opts: { allSheets?: boolean; only?: string[] } = {},
+  opts: { allSheets?: boolean; only?: string[]; prefer?: (headers: string[]) => boolean } = {},
 ): Promise<Sheet> {
   if (file.size > MAX_IMPORT_BYTES) throw new Error("Fichier trop gros (5 Mo maximum).");
   const name = file.name.toLowerCase();
@@ -143,7 +160,7 @@ export async function parseSpreadsheet(
       "Format non supporté. Utilise un fichier .xlsx ou .csv (les .xls anciens : réenregistre en .xlsx).",
     );
   const found = sheets
-    .map((s) => ({ name: s.name, table: findTable(s.rows) }))
+    .map((s) => ({ name: s.name, table: withTab(findTable(s.rows), s.name) }))
     .filter((t): t is { name: string; table: Sheet } => t.table !== null && t.table.rows.length > 0);
   let sheet: Sheet;
   if (found.length === 0) {
@@ -161,7 +178,7 @@ export async function parseSpreadsheet(
     }));
     const picked = found.filter((_, i) => tabs[i].included).map((t) => t.table);
     sheet = picked.length ? { ...mergeTables(picked), tabs } : { headers: found[0].table.headers, rows: [], tabs };
-  } else sheet = found[0].table;
+  } else sheet = (opts.prefer && found.find((t) => opts.prefer!(t.table.headers))?.table) || found[0].table;
   if (sheet.rows.length > MAX_IMPORT_ROWS) throw new Error(`Trop de lignes (${MAX_IMPORT_ROWS} maximum).`);
   return sheet;
 }

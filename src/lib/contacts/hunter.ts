@@ -1,7 +1,7 @@
 import "server-only";
 
 // Hunter.io API v2 (https://hunter.io/api-documentation/v2).
-// Costs: a domain search = 1 credit, a verification = 0.5 credit, /account is free.
+// Costs: a domain search with results = 1 search (or 1 credit per address on some plans), a verification = 0.5 credit, /account is free.
 const BASE = "https://api.hunter.io/v2";
 
 export class HunterError extends Error {
@@ -65,6 +65,8 @@ export interface HunterEmail {
 }
 
 export interface DomainSearchResult {
+  /** Domain Hunter resolved (null when a company name matched nothing). */
+  domain?: string | null;
   organization: string | null;
   pattern: string | null;
   emails: HunterEmail[];
@@ -73,11 +75,22 @@ export interface DomainSearchResult {
 /** Departments worth contacting for an application, most relevant first. */
 export const OUTREACH_DEPARTMENTS = ["hr", "executive", "management"] as const;
 
-export function domainSearch(apiKey: string, domain: string, opts: { department?: string; limit?: number } = {}) {
+/**
+ * Search by domain or, when the site is unknown, by company name (Hunter then finds the domain).
+ * Hunter only charges searches that return at least one address, and on some plans per address
+ * shown: keep `limit` small.
+ */
+export function domainSearch(
+  apiKey: string,
+  target: { domain?: string | null; company?: string | null },
+  opts: { department?: string; seniority?: string; limit?: number } = {},
+) {
   return call<DomainSearchResult>(apiKey, "domain-search", {
-    domain,
+    domain: target.domain ?? undefined,
+    company: target.domain ? undefined : (target.company ?? undefined),
     type: "personal",
     department: opts.department,
+    seniority: opts.seniority,
     limit: opts.limit ?? 10,
   });
 }

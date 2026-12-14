@@ -35,7 +35,7 @@ export function DiscoverPanel({ suggestions }: { suggestions: string[] }) {
           <option value="10">10</option>
           <option value="25">25</option>
         </select>
-        <Button type="submit" variant="primary" size="md" disabled={pending}>
+        <Button type="submit" variant="ink" size="md" disabled={pending}>
           {pending ? "Recherche…" : "Découvrir"}
         </Button>
       </form>

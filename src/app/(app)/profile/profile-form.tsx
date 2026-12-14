@@ -143,7 +143,7 @@ export function ProfileForm({ values: v }: { values: ProfileValues }) {
       </Section>
 
       <div className="sticky bottom-0 flex items-center gap-3 border-t border-border bg-background/90 py-4 backdrop-blur">
-        <Button type="submit" variant="primary" size="sm" disabled={pending}>
+        <Button type="submit" variant="ink" size="sm" disabled={pending}>
           {pending ? "Enregistrement…" : "Enregistrer le profil"}
         </Button>
         {state && !pending && (

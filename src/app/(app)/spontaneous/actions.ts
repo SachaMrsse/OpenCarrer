@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { TIERS } from "@/lib/outreach/tiers";
 import { requireUser } from "@/lib/auth/session";
 import { enrichCompanies } from "@/lib/outreach/enrich";
 import { discoverCompanies, type CompanyHit } from "@/lib/outreach/discover";
@@ -33,16 +34,28 @@ export type EnrichState = { ok: boolean; message: string; notes: string[] } | nu
 export async function enrichAction(_prev: EnrichState, form: FormData): Promise<EnrichState> {
   const user = await requireUser();
   const n = Math.min(25, Math.max(1, Number(form.get("n")) || 10));
+  const tier = TIERS.find((t) => t.id === form.get("tier"))?.id;
   try {
-    const r = await enrichCompanies(user.id, n);
+    const r = await enrichCompanies(user.id, n, tier);
     revalidatePath("/spontaneous");
     revalidatePath("/contacts");
     revalidatePath("/companies");
     if (r.processed === 0)
-      return { ok: true, message: "Toutes tes entreprises suivies sont déjà complétées.", notes: [] };
+      return {
+        ok: true,
+        message: "Rien à compléter dans cette sélection : tout est déjà trouvé ou déjà tenté.",
+        notes: r.notes,
+      };
+    const cost = [
+      r.hunterCredits > 0 &&
+        `${r.hunterCredits} recherche${r.hunterCredits > 1 ? "s" : ""} Hunter facturée${r.hunterCredits > 1 ? "s" : ""}`,
+      r.exaSearches > 0 && `${r.exaSearches} recherche${r.exaSearches > 1 ? "s" : ""} Exa`,
+    ]
+      .filter(Boolean)
+      .join(", ");
     return {
       ok: true,
-      message: `${r.processed} entreprises traitées : ${r.websites} sites trouvés, ${r.contacts} personnes ajoutées (${r.hunterCredits} crédits Hunter). Il en reste ${r.remaining}.`,
+      message: `${r.processed} entreprises traitées : ${r.contacts} personnes ajoutées, ${r.websites} sites trouvés${cost ? ` (${cost})` : " (aucun crédit utilisé)"}. Il en reste ${r.remaining}.`,
       notes: r.notes,
     };
   } catch (err) {

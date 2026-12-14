@@ -105,15 +105,17 @@ export async function verifyMicrosoft(refreshToken: string): Promise<VerifyResul
   }
 }
 
-// Graph refuses inline attachments over 3 MB (base64 adds a third on the wire).
-export const OUTLOOK_MAX_ATTACHMENT = 3 * 1024 * 1024;
+// Graph caps one request near 4 MB, and attachments travel in base64 (a third larger).
+export const OUTLOOK_MAX_REQUEST = 4 * 1024 * 1024;
+const REQUEST_OVERHEAD = 64 * 1024;
+const base64Size = (bytes: number) => Math.ceil(bytes / 3) * 4;
 
-/** Creates a draft in the Outlook Drafts folder (attachments under 3 MB in total). */
+/** Creates a draft in the Outlook Drafts folder (attachments of about 2.9 MB at most in total). */
 export async function createOutlookDraft(accessToken: string, d: DraftInput) {
   const size = (d.attachments ?? []).reduce((n, a) => n + a.content.length, 0);
-  if (size > OUTLOOK_MAX_ATTACHMENT) {
+  if (base64Size(size) + REQUEST_OVERHEAD > OUTLOOK_MAX_REQUEST) {
     throw new Error(
-      `CV trop lourd pour Outlook (${(size / 1024 / 1024).toFixed(1)} Mo, 3 Mo maximum). Compresse le PDF ou utilise Gmail.`,
+      `CV trop lourd pour Outlook (${(size / 1024 / 1024).toFixed(1)} Mo, environ 2,9 Mo maximum). Compresse le PDF ou utilise Gmail.`,
     );
   }
   await graph(accessToken, "/me/messages", {

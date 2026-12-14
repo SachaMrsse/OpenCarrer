@@ -74,8 +74,8 @@ export async function findContactsAction(_prev: ActionResult, form: FormData): P
   return attempt(async () => {
     const r = await findCompanyContacts(user.id, id);
     refresh(id);
-    if (r.found === 0) return `Aucun email public trouvé (${r.creditsUsed} crédit Hunter utilisé).`;
-    return `${r.created} nouveaux contacts, ${r.known} déjà connus (${r.creditsUsed} crédit${r.creditsUsed > 1 ? "s" : ""} Hunter).`;
+    if (r.found === 0) return "Aucun décideur trouvé chez Hunter (recherche non facturée).";
+    return `${r.created} nouveaux contacts, ${r.known} déjà connus (1 recherche Hunter facturée).`;
   });
 }
 

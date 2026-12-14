@@ -216,7 +216,7 @@ export function ImportPanel({
           )}
 
           <div className="flex items-center gap-2">
-            <Button variant="primary" size="sm" onClick={commit} disabled={pending || analysis.counts.new === 0}>
+            <Button variant="ink" size="sm" onClick={commit} disabled={pending || analysis.counts.new === 0}>
               {pending
                 ? "Import…"
                 : `Importer ${analysis.counts.new} ${mode === "spontaneous" ? "lignes" : "contacts"}`}

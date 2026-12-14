@@ -7,12 +7,12 @@
  * Light theme is the default; .dark overrides it.
  */
 :root {
-  --background: #fcfcfb;
+  --background: #f6f6f5;
   --surface: #ffffff;
-  --muted: #f4f4f2;
-  --foreground: #18181b;
-  --muted-foreground: #71717a;
-  --border: #e9e9e6;
+  --muted: #efefed;
+  --foreground: #1a1a1c;
+  --muted-foreground: #6e6e76;
+  --border: #e6e6e3;
   --ring: #2f5bd3;
 
   --primary: #2f5bd3;
@@ -30,14 +30,14 @@
   --flow-warning: #e5a25a;
 
   /* Career tracks: soft paper tones for folder cards (bg = card, ink = cover). */
-  --track-1-bg: #e9d3d3;
-  --track-1-ink: #c98a8a;
-  --track-2-bg: #cfd5c4;
-  --track-2-ink: #8f9c78;
-  --track-3-bg: #f1e3ae;
-  --track-3-ink: #e1c55a;
-  --track-4-bg: #c7d3e3;
-  --track-4-ink: #7f9cc4;
+  --track-1-bg: #ecd4d1;
+  --track-1-ink: #cf8f88;
+  --track-2-bg: #c9d0bf;
+  --track-2-ink: #8c9a74;
+  --track-3-bg: #f0e3a8;
+  --track-3-ink: #dcbd45;
+  --track-4-bg: #c4d0e2;
+  --track-4-ink: #7392c0;
   --track-5-bg: #d9cbe6;
   --track-5-ink: #a585c7;
   --track-6-bg: #c4dfdf;
@@ -135,4 +135,11 @@ body {
   .animate-marquee {
     animation: none;
   }
+}
+
+/* Cards and panels float slightly above the gray page, like paper on a desk. */
+@utility shadow-paper {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.04),
+    0 8px 24px -12px rgb(0 0 0 / 0.08);
 }

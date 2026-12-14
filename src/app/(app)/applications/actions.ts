@@ -12,7 +12,7 @@ import {
   updateApplicationNotes,
 } from "@/lib/data/applications";
 import { detectAppColumns, toAppRows } from "@/lib/import/applications";
-import { parseSpreadsheet } from "@/lib/import/parse";
+import { isTrackingTable, parseSpreadsheet } from "@/lib/import/parse";
 import { searchJobs, type JobHit } from "@/lib/outreach/discover";
 import { STATUS_ORDER } from "@/lib/stats/labels";
 import type { Status } from "@/lib/stats/funnel";
@@ -21,7 +21,6 @@ const statusSchema = z.enum(STATUS_ORDER as [Status, ...Status[]]);
 
 function refresh() {
   for (const p of ["/", "/applications", "/spontaneous", "/companies"]) revalidatePath(p);
-  revalidatePath("/explore", "layout");
 }
 
 export async function setStatusAction(id: string, status: Status) {
@@ -95,7 +94,8 @@ export async function importApplicationsAction(_prev: ActionResult, form: FormDa
   return attempt(async () => {
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0) throw new Error("Choisis un fichier .xlsx ou .csv.");
-    const sheet = await parseSpreadsheet(file);
+    // A workbook may hold target lists too: take the tab that tracks applications.
+    const sheet = await parseSpreadsheet(file, { prefer: isTrackingTable });
     const cols = detectAppColumns(sheet.headers);
     if (cols.company === undefined)
       throw new Error("Colonne « Entreprise » introuvable. Vérifie la première ligne du fichier.");

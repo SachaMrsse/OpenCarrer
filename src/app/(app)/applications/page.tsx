@@ -32,7 +32,8 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   return (
     <>
       <PageHeader
-        title="Candidatures"
+        eyebrow="Candidatures"
+        title="Les offres où tu postules"
         description="Les candidatures à des offres publiées. Tu fais évoluer chaque statut ; l'historique alimente le dashboard."
         actions={<ExportLink type="all" label="Tout exporter (Excel)" />}
       />

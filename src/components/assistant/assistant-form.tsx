@@ -1,6 +1,16 @@
 "use client";
 
-import { FileText, ListChecks, Mail, MessageSquare, PenLine, RotateCcw, UserPlus } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  FileText,
+  ListChecks,
+  Mail,
+  MessageSquare,
+  PenLine,
+  RotateCcw,
+  UserPlus,
+} from "lucide-react";
 import { useActionState, useState } from "react";
 import { askAssistantAction, type AssistantState } from "@/app/(app)/assistant/actions";
 import { Button } from "@/components/ui/button";
@@ -33,21 +43,31 @@ const EXAMPLES: Partial<Record<Task, string[]>> = {
   ],
 };
 
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+const STEPS = ["Choisir", "Contexte", "Résultat"] as const;
+
+/** Three segments with labels: where you are in the wizard. */
+function Progress({ step }: { step: number }) {
   return (
-    <section className="space-y-3">
-      <h2 className="flex items-center gap-2 text-sm font-medium">
-        <span className="flex size-5 items-center justify-center rounded-full bg-foreground text-[11px] text-background tabular-nums">
-          {n}
-        </span>
-        {title}
-      </h2>
-      {children}
-    </section>
+    <ol className="mb-8 grid grid-cols-3 gap-2" aria-label="Étapes">
+      {STEPS.map((label, i) => (
+        <li key={label} aria-current={i + 1 === step ? "step" : undefined}>
+          <span className={cn("block h-1 rounded-full", i + 1 <= step ? "bg-foreground" : "bg-border")} />
+          <span
+            className={cn(
+              "mt-2 block font-mono text-[10px] tracking-widest uppercase",
+              i + 1 === step ? "text-foreground" : "text-muted-foreground",
+            )}
+          >
+            {String(i + 1).padStart(2, "0")} · {label}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
 export function AssistantForm({ companies, aiReady }: { companies: string[]; aiReady: boolean }) {
+  const [step, setStep] = useState(1);
   const [task, setTask] = useState<Task>("cv");
   const [language, setLanguage] = useState<"fr" | "en">("fr");
   const [question, setQuestion] = useState("");
@@ -56,199 +76,218 @@ export function AssistantForm({ companies, aiReady }: { companies: string[]; aiR
   const direct = task === "email" || task === "linkedin";
 
   return (
-    <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <form action={action} className="space-y-8">
+    <div className="mx-auto max-w-3xl">
+      <Progress step={step} />
+      <form action={action} onSubmit={() => setStep(3)}>
         <input type="hidden" name="task" value={task} />
         <input type="hidden" name="language" value={language} />
 
-        <Step n={1} title="Que veux-tu préparer ?">
-          <div className="space-y-4">
-            {GROUPS.map((g) => (
-              <div key={g.id}>
-                <p className="mb-1.5 text-xs text-muted-foreground">{g.label}</p>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  {(Object.keys(TASKS) as Task[])
-                    .filter((k) => TASKS[k].group === g.id)
-                    .map((k) => {
-                      const Icon = ICONS[k];
-                      const active = task === k;
-                      return (
-                        <button
-                          key={k}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setTask(k)}
-                          className={cn(
-                            "rounded-md border px-3 py-2.5 text-left transition-colors",
-                            active ? "border-foreground/70 bg-muted/60" : "border-border hover:border-foreground/30",
-                          )}
-                        >
-                          <span className="flex items-center gap-2 text-sm font-medium">
-                            <Icon className="size-4 text-muted-foreground" strokeWidth={1.75} />
-                            {TASKS[k].label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="rounded-md bg-muted/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-            <span className="font-medium text-foreground">Tu donnes :</span> {t.gives}.{" "}
-            <span className="font-medium text-foreground">Tu reçois :</span> {t.gets}
-          </p>
-        </Step>
-
-        <Step n={2} title="Le contexte">
-          <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-            <div className="space-y-1.5">
-              <Label htmlFor="company">Entreprise {direct ? "" : "(facultatif)"}</Label>
-              <Input id="company" name="company" list="assistant-companies" placeholder="Ex. Qonto" required={direct} />
-              <datalist id="assistant-companies">
-                {companies.map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
-            </div>
-            <div className="space-y-1.5">
-              <span className="block text-xs font-medium text-muted-foreground">Langue</span>
-              <div role="radiogroup" aria-label="Langue" className="flex h-9 rounded-md border border-border p-0.5">
-                {(["fr", "en"] as const).map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    role="radio"
-                    aria-checked={language === l}
-                    onClick={() => setLanguage(l)}
-                    className={cn(
-                      "rounded px-3 text-xs transition-colors",
-                      language === l ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {l === "fr" ? "Français" : "English"}
-                  </button>
-                ))}
+        {/* Step 1: one click on a card moves on. */}
+        <section hidden={step !== 1} className="space-y-6">
+          <h2 className="text-2xl font-semibold tracking-tight">Que veux-tu préparer ?</h2>
+          {GROUPS.map((g) => (
+            <div key={g.id}>
+              <p className="eyebrow mb-2">{g.label}</p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {(Object.keys(TASKS) as Task[])
+                  .filter((k) => TASKS[k].group === g.id)
+                  .map((k) => {
+                    const Icon = ICONS[k];
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        aria-pressed={task === k}
+                        onClick={() => {
+                          setTask(k);
+                          setStep(2);
+                        }}
+                        className={cn(
+                          "group rounded-xl border bg-surface p-4 text-left shadow-paper transition-all hover:-translate-y-0.5",
+                          task === k ? "border-foreground/60" : "border-border hover:border-foreground/30",
+                        )}
+                      >
+                        <Icon className="mb-3 size-5 text-muted-foreground" strokeWidth={1.75} />
+                        <span className="block text-sm font-medium">{TASKS[k].label}</span>
+                        <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                          {TASKS[k].gets}
+                        </span>
+                      </button>
+                    );
+                  })}
               </div>
             </div>
+          ))}
+        </section>
+
+        {/* Step 2: only what this document needs. Kept mounted so going back keeps the values. */}
+        <section hidden={step !== 2} className="space-y-5">
+          <div>
+            <p className="eyebrow mb-2">{t.label}</p>
+            <h2 className="text-2xl font-semibold tracking-tight">Le contexte</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Tu donnes : {t.gives}.</p>
           </div>
-          {companies.length > 0 && (
-            <p className="-mt-1 text-xs text-muted-foreground">
-              Si l&apos;entreprise est dans tes contacts, Ross réutilise ce qu&apos;il sait déjà d&apos;elle.
-            </p>
-          )}
-
-          {direct && (
-            <div className="space-y-1.5">
-              <Label htmlFor="recipient">Destinataire (facultatif)</Label>
-              <Input id="recipient" name="recipient" placeholder="Ex. Bradley Lafond, CEO" />
-            </div>
-          )}
-
-          {(task === "answer" || task === "ask" || direct) && (
-            <div className="space-y-1.5">
-              <Label htmlFor="question">
-                {task === "answer"
-                  ? "Question du formulaire"
-                  : task === "ask"
-                    ? "Ta demande"
-                    : "Un détail à utiliser (facultatif)"}
-              </Label>
-              <Textarea
-                id="question"
-                name="question"
-                rows={3}
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder={
-                  direct ? "Ex. Ils viennent de lever 5 M€. On a un contact en commun : Basel Hammoda." : undefined
-                }
-              />
-              {EXAMPLES[task] && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {EXAMPLES[task]!.map((e) => (
+          <Card className="space-y-4 p-5">
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+              <div className="space-y-1.5">
+                <Label htmlFor="company">Entreprise {direct ? "" : "(facultatif)"}</Label>
+                <Input
+                  id="company"
+                  name="company"
+                  list="assistant-companies"
+                  placeholder="Ex. Qonto"
+                  required={direct && step === 2}
+                />
+                <datalist id="assistant-companies">
+                  {companies.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </div>
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-muted-foreground">Langue</span>
+                <div role="radiogroup" aria-label="Langue" className="flex h-9 rounded-md border border-border p-0.5">
+                  {(["fr", "en"] as const).map((l) => (
                     <button
-                      key={e}
+                      key={l}
                       type="button"
-                      onClick={() => setQuestion(e)}
-                      className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                      role="radio"
+                      aria-checked={language === l}
+                      onClick={() => setLanguage(l)}
+                      className={cn(
+                        "rounded px-3 text-xs transition-colors",
+                        language === l
+                          ? "bg-foreground text-background"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
                     >
-                      {e}
+                      {l === "fr" ? "Français" : "English"}
                     </button>
                   ))}
                 </div>
+              </div>
+            </div>
+            {companies.length > 0 && (
+              <p className="-mt-1 text-xs text-muted-foreground">
+                Si l&apos;entreprise est dans tes contacts, Ross réutilise ce qu&apos;il sait déjà d&apos;elle.
+              </p>
+            )}
+
+            {direct && (
+              <div className="space-y-1.5">
+                <Label htmlFor="recipient">Destinataire (facultatif)</Label>
+                <Input id="recipient" name="recipient" placeholder="Ex. Bradley Lafond, CEO" />
+              </div>
+            )}
+
+            {(task === "answer" || task === "ask" || direct) && (
+              <div className="space-y-1.5">
+                <Label htmlFor="question">
+                  {task === "answer"
+                    ? "Question du formulaire"
+                    : task === "ask"
+                      ? "Ta demande"
+                      : "Un détail à utiliser (facultatif)"}
+                </Label>
+                <Textarea
+                  id="question"
+                  name="question"
+                  rows={3}
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder={
+                    direct ? "Ex. Ils viennent de lever 5 M€. On a un contact en commun : Basel Hammoda." : undefined
+                  }
+                />
+                {EXAMPLES[task] && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {EXAMPLES[task]!.map((e) => (
+                      <button
+                        key={e}
+                        type="button"
+                        onClick={() => setQuestion(e)}
+                        className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                      >
+                        {e}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {t.needsOffer || task === "ask" ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="offer">Texte de l&apos;offre {t.needsOffer ? "" : "(facultatif)"}</Label>
+                <Textarea
+                  id="offer"
+                  name="offer"
+                  rows={10}
+                  required={t.needsOffer && step === 2}
+                  placeholder="Colle ici tout le texte de l'offre : missions, profil recherché, lieu, dates."
+                />
+              </div>
+            ) : null}
+          </Card>
+          <div className="flex items-center justify-between gap-3">
+            <Button type="button" variant="ghost" onClick={() => setStep(1)}>
+              <ArrowLeft className="size-4" /> Retour
+            </Button>
+            <div className="flex items-center gap-3">
+              {!aiReady && (
+                <span className="text-xs text-warning">Connecte une IA dans Paramètres &gt; Connexions.</span>
               )}
+              <Button type="submit" variant="ink" className="h-10 px-5" disabled={pending || !aiReady}>
+                Préparer {t.label.toLowerCase()} <ArrowRight className="size-4" />
+              </Button>
             </div>
-          )}
-
-          {t.needsOffer || task === "ask" ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="offer">Texte de l&apos;offre {t.needsOffer ? "" : "(facultatif)"}</Label>
-              <Textarea
-                id="offer"
-                name="offer"
-                rows={10}
-                required={t.needsOffer}
-                placeholder="Colle ici tout le texte de l'offre : missions, profil recherché, lieu, dates."
-              />
-            </div>
-          ) : null}
-        </Step>
-
-        <div className="flex items-center gap-3">
-          <Button type="submit" variant="primary" disabled={pending || !aiReady}>
-            {pending ? "Ross rédige…" : `Préparer ${t.label.toLowerCase()}`}
-          </Button>
-          {!aiReady && <span className="text-xs text-warning">Connecte une IA dans Paramètres &gt; Connexions.</span>}
-        </div>
+          </div>
+        </section>
       </form>
 
-      <div className="xl:sticky xl:top-8 xl:self-start">
-        <Step n={3} title="Le résultat">
+      {/* Step 3: the result, and the two ways out. */}
+      {step === 3 && (
+        <section className="space-y-5">
+          <div>
+            <p className="eyebrow mb-2">{t.label}</p>
+            <h2 className="text-2xl font-semibold tracking-tight">Le résultat</h2>
+          </div>
           <Card aria-live="polite" className="min-h-72">
-            {state?.ok ? (
+            {pending ? (
+              <div className="flex min-h-72 flex-col items-center justify-center gap-3 p-8 text-sm text-muted-foreground">
+                <span className="size-4 animate-spin rounded-full border-2 border-border border-t-foreground" />
+                Ross rédige, 15 à 40 secondes.
+              </div>
+            ) : state?.ok ? (
               <>
                 <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2">
-                  <span className="truncate text-xs text-muted-foreground">{state.model}</span>
-                  <div className="flex gap-1">
-                    <CopyButton text={state.text} />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                    >
-                      <RotateCcw className="size-3.5" /> Modifier
-                    </Button>
-                  </div>
+                  <span className="truncate font-mono text-[11px] text-muted-foreground">{state.model}</span>
+                  <CopyButton text={state.text} />
                 </div>
-                <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap px-4 py-4 font-sans text-sm leading-relaxed">
+                <pre className="max-h-[65vh] overflow-auto px-5 py-5 font-sans text-sm leading-relaxed whitespace-pre-wrap">
                   {state.text}
                 </pre>
               </>
             ) : (
-              <div className="flex min-h-72 flex-col items-center justify-center gap-2 p-8 text-center text-sm text-muted-foreground">
-                {state && !state.ok ? (
-                  <span className="text-danger">{state.message}</span>
-                ) : pending ? (
-                  <>
-                    <span className="size-4 animate-spin rounded-full border-2 border-border border-t-foreground" />
-                    Rédaction en cours, 15 à 40 secondes.
-                  </>
-                ) : (
-                  <>
-                    <span>Le texte apparaîtra ici.</span>
-                    <span className="text-xs">
-                      Ross n&apos;utilise que ton profil : rien n&apos;est inventé, rien n&apos;est envoyé. Relis avant
-                      de copier.
-                    </span>
-                  </>
-                )}
+              <div className="flex min-h-72 items-center justify-center p-8 text-center text-sm text-danger">
+                {state && !state.ok ? state.message : "Rien à afficher."}
               </div>
             )}
           </Card>
-        </Step>
-      </div>
+          <p className="text-xs text-muted-foreground">
+            Ross n&apos;utilise que ton profil et ton CV : rien n&apos;est inventé, rien n&apos;est envoyé. Relis avant
+            de copier.
+          </p>
+          <div className="flex items-center justify-between gap-3">
+            <Button type="button" variant="ghost" disabled={pending} onClick={() => setStep(2)}>
+              <ArrowLeft className="size-4" /> Modifier le contexte
+            </Button>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => setStep(1)}>
+              <RotateCcw className="size-3.5" /> Nouveau document
+            </Button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { followUpDate, matchesFilters, pickDecisionMaker } from "./targets";
+
+const c = (o: Partial<Parameters<typeof pickDecisionMaker>[0][number]>) => ({
+  fullName: "X Y",
+  title: null,
+  email: null,
+  emailStatus: "unknown",
+  linkedinUrl: null,
+  confidence: null,
+  ...o,
+});
+
+describe("targets", () => {
+  it("shows the most reliable decision-maker", () => {
+    const pick = pickDecisionMaker([
+      c({ fullName: "Sans Mail" }),
+      c({ fullName: "Guess Ed", email: "g@a.fr", emailStatus: "guessed", confidence: 90 }),
+      c({ fullName: "Veri Fied", email: "v@a.fr", emailStatus: "verified", confidence: 60 }),
+    ]);
+    expect(pick?.fullName).toBe("Veri Fied");
+    expect(pickDecisionMaker([])).toBeNull();
+  });
+  it("follows up 7 days after sending, only while waiting", () => {
+    const sent = new Date("2026-12-01T10:00:00Z");
+    expect(followUpDate("applied", sent)?.toISOString().slice(0, 10)).toBe("2026-12-08");
+    expect(followUpDate("interview", sent)).toBeNull();
+    expect(followUpDate("preparing", null)).toBeNull();
+  });
+  it("filters by tier, mail and text", () => {
+    const t = {
+      tier: "emergente",
+      country: "France",
+      target: "VC",
+      priority: "A",
+      name: "Fundora",
+      contact: c({ fullName: "Bradley Lafond", email: "b@f.fr" }),
+    };
+    expect(matchesFilters(t, { tier: "emergente", mail: "with", q: "bradley" })).toBe(true);
+    expect(matchesFilters(t, { tier: "reconnue" })).toBe(false);
+    expect(matchesFilters(t, { mail: "without" })).toBe(false);
+    expect(matchesFilters({ ...t, tier: null }, { tier: "none" })).toBe(true);
+  });
+});

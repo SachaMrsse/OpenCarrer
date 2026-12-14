@@ -196,7 +196,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
           hidden={hidden}
           submit="Générer l'email personnalisé"
           pendingLabel="Rédaction… (jusqu'à 1 min)"
-          variant="primary"
+          variant="ink"
           className="mb-6"
         >
           <div className="flex flex-wrap gap-3">

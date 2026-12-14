@@ -14,10 +14,10 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors",
+        "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors",
         active
-          ? "bg-muted font-medium text-foreground"
-          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+          ? "bg-surface font-medium text-foreground shadow-paper ring-1 ring-border"
+          : "text-muted-foreground hover:bg-surface/70 hover:text-foreground",
       )}
     >
       <Icon className="size-4" strokeWidth={1.75} />
@@ -48,10 +48,15 @@ export function Sidebar({ userName }: { userName: string }) {
   }, []);
 
   return (
-    <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-border bg-surface px-3 py-5">
-      <Link href="/" className="mb-5 flex items-center gap-2 px-2">
-        <span className="size-2.5 rounded-full bg-primary" />
-        <span className="text-sm font-semibold tracking-tight">Ross</span>
+    <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-border/70 bg-background px-3 py-5">
+      <Link href="/" className="mb-6 flex items-center gap-2 px-2">
+        <span className="grid size-6 place-items-center rounded-md bg-foreground font-mono text-xs font-semibold text-background">
+          r
+        </span>
+        <span className="font-mono text-[15px] tracking-tight">ross</span>
+        <span className="rounded bg-foreground px-1 py-px font-mono text-[9px] tracking-widest text-background">
+          BETA
+        </span>
       </Link>
 
       <form
@@ -69,7 +74,7 @@ export function Sidebar({ userName }: { userName: string }) {
           name="q"
           aria-label="Rechercher"
           placeholder="Rechercher"
-          className="h-8 w-full rounded-md border border-border bg-background pl-8 pr-10 text-sm placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+          className="h-8 w-full rounded-lg border border-border bg-surface pl-8 pr-10 text-sm placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
         />
         <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border px-1 font-sans text-[10px] text-muted-foreground">
           ⌘K
@@ -77,15 +82,14 @@ export function Sidebar({ userName }: { userName: string }) {
       </form>
 
       <nav aria-label="Navigation principale" className="flex flex-1 flex-col gap-0.5">
+        <p className="eyebrow mb-1.5 px-2.5 text-[10px]">Travail</p>
         {NAV.map((item) => (
           <NavLink key={item.href} item={item} active={isActive(item)} />
         ))}
       </nav>
 
       <nav aria-label="Compte" className="flex flex-col gap-0.5 border-t border-border pt-3">
-        <p className="mb-1 truncate px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/80">
-          {userName}
-        </p>
+        <p className="eyebrow mb-1.5 truncate px-2.5 text-[10px]">Compte · {userName}</p>
         {ACCOUNT_NAV.map((item) => (
           <NavLink key={item.href} item={item} active={isActive(item)} />
         ))}

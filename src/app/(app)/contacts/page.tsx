@@ -23,7 +23,8 @@ export default async function ContactsPage({
   return (
     <>
       <PageHeader
-        title="Contacts"
+        eyebrow="Contacts · Personnes"
+        title="Les gens à qui écrire"
         description="Les personnes que tu connais ou que Ross a trouvées. Les agents ne recherchent pas ce qui est déjà ici."
         actions={
           <>

@@ -1,4 +1,5 @@
 // Pure helpers to turn a spreadsheet into contact rows. No I/O: unit tested.
+import { emailStatusFromText, parsePriority, tierFromText, type TierId } from "@/lib/outreach/tiers";
 
 export const IMPORT_FIELDS = [
   { key: "fullName", label: "Nom complet" },
@@ -11,6 +12,15 @@ export const IMPORT_FIELDS = [
   { key: "linkedinUrl", label: "LinkedIn" },
   { key: "sector", label: "Secteur" },
   { key: "location", label: "Ville" },
+  { key: "country", label: "Pays" },
+  { key: "tier", label: "Catégorie (émergente, reconnue…)" },
+  { key: "target", label: "Cible (GTM, VC…)" },
+  { key: "priority", label: "Priorité" },
+  { key: "score", label: "Score" },
+  { key: "emailReliability", label: "Fiabilité du mail" },
+  { key: "description", label: "Activité" },
+  { key: "signal", label: "Signal récent" },
+  { key: "angle", label: "Angle d'approche" },
   { key: "notes", label: "Notes" },
 ] as const;
 
@@ -40,7 +50,24 @@ const SYNONYMS: Record<ImportField, string[]> = {
   website: ["site", "site web", "website", "url", "domaine", "domain", "site internet"],
   linkedinUrl: ["linkedin", "profil linkedin", "linkedin url", "url linkedin", "linkedin profile"],
   sector: ["secteur", "sector", "industrie", "industry", "domaine d activite", "categorie", "category"],
-  location: ["ville", "city", "localisation", "location", "lieu", "bureau", "bureaux", "pays"],
+  location: ["ville", "city", "localisation", "location", "lieu", "bureau", "bureaux"],
+  country: ["pays", "country"],
+  // "Onglet" is added by the parser: the tab a row comes from ("Spontanées émergentes").
+  tier: ["onglet", "niveau", "tier", "notoriete", "type d entreprise"],
+  target: ["cible", "target", "track", "filiere", "parcours vise"],
+  priority: ["priorite", "priority"],
+  score: ["score", "score /100", "score 100", "note /100"],
+  emailReliability: [
+    "fiabilite du mail",
+    "fiabilite",
+    "statut email",
+    "email status",
+    "mail verifie ?",
+    "mail verifie",
+  ],
+  description: ["description", "pourquoi elle", "activite", "about"],
+  signal: ["signal verifie", "signal", "actualite", "news"],
+  angle: ["angle d approche", "angle", "approche", "pitch"],
   notes: ["notes", "note", "commentaire", "commentaires", "comments", "remarques"],
 };
 
@@ -49,7 +76,7 @@ export function normalizeHeader(h: string): string {
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
-    .replace(/[_.\-]+/g, " ")
+    .replace(/[_.\-'’]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -63,14 +90,30 @@ const CONTAINS_ORDER: ImportField[] = [
   "firstName",
   "lastName",
   "title",
+  "emailReliability",
   "sector",
   "location",
+  "country",
+  "priority",
+  "angle",
   "notes",
   "company",
   "fullName",
 ];
 // Too generic to be trusted inside a longer header.
-const EXACT_ONLY = new Set(["contact", "name", "nom", "mail", "url", "site", "role"]);
+const EXACT_ONLY = new Set([
+  "contact",
+  "name",
+  "nom",
+  "mail",
+  "url",
+  "site",
+  "role",
+  "signal",
+  "score",
+  "cible",
+  "angle",
+]);
 
 /** Guesses which column holds which field from the header row. */
 export function detectColumns(headers: string[]): ColumnMapping {
@@ -170,7 +213,18 @@ export interface ImportRow {
   linkedinUrl: string | null;
   sector: string | null;
   location: string | null;
+  country: string | null;
+  tier: TierId | null;
+  target: string | null;
+  priority: string | null;
+  score: number | null;
+  /** Ross email status read from a reliability column ("Probable" -> guessed). */
+  emailStatus: string | null;
+  description: string | null;
+  /** Notes of the row (about the person when there is one). */
   notes: string | null;
+  /** About the company: recent signal and approach angle. */
+  companyNotes: string | null;
 }
 
 /** "À identifier", "n/a", "?", "-": a to-do written in the cell, not a value. */
@@ -178,6 +232,11 @@ export function isPlaceholder(v: string): boolean {
   return /^(a|à) (identifier|trouver|chercher|rechercher|confirmer|verifier|vérifier|completer|compléter)\b|^(n\/?a|tbd|todo|inconnu|aucun|none|null|[-–—?.]+)$/i.test(
     v.trim(),
   );
+}
+
+function toScore(v: string | null): number | null {
+  const n = v ? Math.round(Number(v.replace(",", "."))) : NaN;
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
 }
 
 export function toImportRows(rows: string[][], mapping: ColumnMapping, firstLine = 2): ImportRow[] {
@@ -200,7 +259,18 @@ export function toImportRows(rows: string[][], mapping: ColumnMapping, firstLine
       linkedinUrl: normalizeLinkedin(get(row, "linkedinUrl")),
       sector: get(row, "sector"),
       location: get(row, "location"),
+      country: get(row, "country"),
+      tier: tierFromText(get(row, "tier")),
+      target: get(row, "target"),
+      priority: parsePriority(get(row, "priority")),
+      score: toScore(get(row, "score")),
+      emailStatus: email ? emailStatusFromText(get(row, "emailReliability")) : null,
+      description: get(row, "description"),
       notes: get(row, "notes"),
+      companyNotes:
+        [get(row, "signal") && `Signal : ${get(row, "signal")}`, get(row, "angle") && `Angle : ${get(row, "angle")}`]
+          .filter(Boolean)
+          .join("\n") || null,
     };
   });
 }

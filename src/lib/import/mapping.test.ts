@@ -104,3 +104,62 @@ describe("isPlaceholder", () => {
     for (const v of ["Bradley Lafond", "Antoine Michon", "Paris"]) expect(isPlaceholder(v)).toBe(false);
   });
 });
+
+describe("spontaneous target list columns", () => {
+  it("reads tier, target, priority, score and email reliability", () => {
+    const headers = [
+      "Entreprise",
+      "Catégorie",
+      "Ville",
+      "Cible",
+      "Signal ou attractivité /20",
+      "Score /100",
+      "Priorité",
+      "Décideur",
+      "Rôle",
+      "Mail",
+      "Fiabilité du mail",
+      "Pourquoi elle",
+      "Signal vérifié",
+      "Angle d'approche",
+      "Onglet",
+    ];
+    const m = detectColumns(headers);
+    expect(m.sector).toBe(1);
+    expect(m.score).toBe(5);
+    expect(m.signal).toBe(12);
+    expect(m.description).toBe(11);
+    const [row] = toImportRows(
+      [
+        [
+          "Fundora",
+          "Fintech",
+          "Neuilly-sur-Seine",
+          "Finance",
+          "20",
+          "94",
+          "A",
+          "Bradley Lafond",
+          "CEO",
+          "bradley@fundora.fr",
+          "Probable",
+          "Private equity pour particuliers",
+          "Levée de 10 M€",
+          "Analyse de fonds",
+          "Spontanées émergentes",
+        ],
+      ],
+      m,
+    );
+    expect(row).toMatchObject({
+      company: "Fundora",
+      tier: "emergente",
+      target: "Finance",
+      priority: "A",
+      score: 94,
+      emailStatus: "guessed",
+      description: "Private equity pour particuliers",
+      companyNotes: "Signal : Levée de 10 M€\nAngle : Analyse de fonds",
+    });
+  });
+});

@@ -1,7 +1,6 @@
 import {
   Bot,
   Briefcase,
-  Compass,
   LayoutDashboard,
   type LucideIcon,
   Send,
@@ -23,7 +22,6 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { href: "/assistant", label: "Assistant", icon: Bot },
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/explore", label: "Explorer", icon: Compass },
   { href: "/applications", label: "Candidatures", icon: Briefcase },
   { href: "/spontaneous", label: "Spontanées", icon: Send },
   { href: "/contacts", label: "Contacts", icon: Users, match: ["/companies"] },

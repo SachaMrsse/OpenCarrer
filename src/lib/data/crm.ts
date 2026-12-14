@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, count, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { countryFromLocation } from "@/lib/outreach/tiers";
 import { db, schema } from "@/lib/db";
 import { classifyRows, normalizeName, type ImportRow, type KnownData, type RowVerdict } from "@/lib/import/mapping";
 
@@ -106,7 +107,14 @@ export async function importContacts(userId: string, rows: ImportRow[], source: 
             website: r.companyDomain ? `https://${r.companyDomain}` : null,
             sector: r.sector,
             location: r.location,
-            notes: !r.fullName && !r.email ? r.notes : null,
+            country: r.country ?? countryFromLocation(r.location),
+            tier: r.tier,
+            target: r.target,
+            priority: r.priority,
+            score: r.score,
+            description: r.description,
+            // A company-only line: its notes are about the company.
+            notes: [r.companyNotes, !r.fullName && !r.email ? r.notes : null].filter(Boolean).join("\n") || null,
             source: "import",
             isFavorite: Boolean(opts.follow),
             tags: ["import"],
@@ -145,7 +153,7 @@ export async function importContacts(userId: string, rows: ImportRow[], source: 
           fullName: r.fullName || r.email!,
           title: r.title,
           email: r.email,
-          emailStatus: r.email ? "provided" : "unknown",
+          emailStatus: r.email ? (r.emailStatus ?? "provided") : "unknown",
           linkedinUrl: r.linkedinUrl,
           notes: r.notes,
           source,
@@ -155,6 +163,28 @@ export async function importContacts(userId: string, rows: ImportRow[], source: 
       contactsCreated += inserted.length;
     }
   });
+
+  // A target list also completes companies Ross already knew: targeting fields are filled when empty,
+  // never overwritten.
+  if (opts.follow) {
+    for (const r of rows) {
+      if (!r.tier && !r.priority && r.score === null && !r.target && !r.country && !r.description) continue;
+      const id =
+        (r.companyDomain && byDomain.get(r.companyDomain)) || (r.company && byName.get(normalizeName(r.company)));
+      if (!id) continue;
+      await db
+        .update(companies)
+        .set({
+          tier: sql`coalesce(${companies.tier}, ${r.tier})`,
+          priority: sql`coalesce(${companies.priority}, ${r.priority})`,
+          score: sql`coalesce(${companies.score}, ${r.score}::int)`,
+          target: sql`coalesce(${companies.target}, ${r.target})`,
+          country: sql`coalesce(${companies.country}, ${r.country ?? countryFromLocation(r.location)})`,
+          description: sql`coalesce(${companies.description}, ${r.description})`,
+        })
+        .where(and(eq(companies.userId, userId), eq(companies.id, id)));
+    }
+  }
 
   return {
     contactsCreated,

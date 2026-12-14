@@ -34,6 +34,7 @@ export default async function ProfilePage() {
   return (
     <>
       <PageHeader
+        eyebrow="Compte · Profil"
         title={user.name || "Profil"}
         description="La base que Ross utilise pour chercher et écrire à ta place. Rien n'est inventé au-delà de ce que tu mets ici et dans ton CV."
       />

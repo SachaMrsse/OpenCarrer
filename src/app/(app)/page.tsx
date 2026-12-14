@@ -42,8 +42,9 @@ export default async function DashboardPage({
   return (
     <>
       <PageHeader
-        title="Dashboard"
-        description="Ta recherche en un coup d'œil."
+        eyebrow="Tableau de bord"
+        title="Ta recherche en un coup d'œil"
+        description="Chaque flux part de tes vraies candidatures : clique sur une étape pour voir les entreprises."
         actions={<DashboardFilters period={period} kind={kind} />}
       />
 
