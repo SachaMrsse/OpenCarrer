@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Career OS design tokens. Change a color here and it updates everywhere.
+ * Light theme is the default; .dark overrides it.
+ */
+:root {
+  --background: #fcfcfb;
+  --surface: #ffffff;
+  --muted: #f4f4f2;
+  --foreground: #18181b;
+  --muted-foreground: #71717a;
+  --border: #e9e9e6;
+  --ring: #2f5bd3;
+
+  --primary: #2f5bd3;
+  --primary-foreground: #ffffff;
+  --success: #3f9a6b;
+  --warning: #d08a35;
+  --danger: #cf5c5c;
+  --neutral: #a1a1aa;
+
+  /* Sankey flow colors (soft, readable on white) */
+  --flow-primary: #5b7fd6;
+  --flow-neutral: #c9c9d1;
+  --flow-success: #7fb894;
+  --flow-danger: #e0a1a1;
+  --flow-warning: #e5bf8f;
+}
+
+.dark {
+  --background: #0f0f11;
+  --surface: #151518;
+  --muted: #1c1c20;
+  --foreground: #ededef;
+  --muted-foreground: #9a9aa3;
+  --border: #26262b;
+  --ring: #7d9bec;
+
+  --primary: #7d9bec;
+  --primary-foreground: #0f0f11;
+  --success: #6cc196;
+  --warning: #e2a75d;
+  --danger: #e58585;
+  --neutral: #6b6b74;
+
+  --flow-primary: #6f8fe0;
+  --flow-neutral: #3a3a42;
+  --flow-success: #5f9e78;
+  --flow-danger: #a86a6a;
+  --flow-warning: #b08a5c;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-neutral: var(--neutral);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  border-color: var(--border);
+}

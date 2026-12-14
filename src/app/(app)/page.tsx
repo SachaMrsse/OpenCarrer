@@ -1,0 +1,150 @@
+import Link from "next/link";
+import { FlowDiagram } from "@/components/dashboard/flow-diagram";
+import { DashboardFilters } from "@/components/dashboard/filters";
+import { StatRow } from "@/components/dashboard/stat-row";
+import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
+import { requireUser } from "@/lib/auth/session";
+import { loadApplications, PERIODS, type KindFilter, type PeriodKey } from "@/lib/data/dashboard";
+import { getHiddenWidgets } from "@/lib/data/settings";
+import { hasDemoData } from "@/lib/demo/seed";
+import { buildFlow, computeStats, PRE_APPLY } from "@/lib/stats/funnel";
+import { STATUS_LABELS } from "@/lib/stats/labels";
+import { formatDate } from "@/lib/utils";
+import { clearDemoAction, loadDemoAction } from "./actions";
+
+const KINDS: KindFilter[] = ["all", "job", "spontaneous"];
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ period?: string; kind?: string }>;
+}) {
+  const user = await requireUser();
+  const sp = await searchParams;
+  const period = (PERIODS.some((p) => p.key === sp.period) ? sp.period : "90d") as PeriodKey;
+  const kind = (KINDS.includes(sp.kind as KindFilter) ? sp.kind : "all") as KindFilter;
+
+  const [apps, hidden, demo] = await Promise.all([
+    loadApplications(user.id, period, kind),
+    getHiddenWidgets(user.id),
+    hasDemoData(user.id),
+  ]);
+  const stats = computeStats(apps);
+  const graph = buildFlow(apps);
+  const show = (id: string) => !hidden.includes(id);
+  const toFinish = apps.filter((a) => PRE_APPLY.includes(a.status)).slice(0, 6);
+
+  return (
+    <>
+      <PageHeader
+        title="Dashboard"
+        description="Ta recherche en un coup d'œil."
+        actions={<DashboardFilters period={period} kind={kind} />}
+      />
+
+      {demo && (
+        <div className="mb-8 flex items-center justify-between rounded-md bg-warning/10 px-4 py-2.5 text-sm">
+          <span className="text-warning">
+            Données de démonstration affichées. Elles ne correspondent à aucune vraie candidature.
+          </span>
+          <form action={clearDemoAction}>
+            <Button size="sm" variant="ghost">Supprimer la démo</Button>
+          </form>
+        </div>
+      )}
+
+      {apps.length === 0 ? (
+        <EmptyState hasDemo={demo} />
+      ) : (
+        <div className="space-y-12">
+          {show("stats") && <StatRow stats={stats} />}
+
+          {show("flow") && (
+            <section>
+              <h2 className="mb-4 text-sm font-medium">Flux des candidatures</h2>
+              {graph.nodes.length > 0 ? (
+                <FlowDiagram
+                  graph={graph}
+                  applications={apps.map(({ id, title, company, status, date, kind }) => ({
+                    id, title, company, status, date, kind,
+                  }))}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">Aucune candidature envoyée sur cette période.</p>
+              )}
+            </section>
+          )}
+
+          <div className="grid gap-12 lg:grid-cols-2">
+            {show("todo") && (
+              <section>
+                <h2 className="mb-3 text-sm font-medium">Candidatures à finaliser</h2>
+                <List
+                  rows={toFinish.map((a) => ({ id: a.id, main: a.title, sub: a.company, meta: STATUS_LABELS[a.status] }))}
+                  empty="Rien à finaliser."
+                />
+              </section>
+            )}
+            {show("recent") && (
+              <section>
+                <h2 className="mb-3 text-sm font-medium">Activité récente</h2>
+                <List
+                  rows={apps.slice(0, 6).map((a) => ({
+                    id: a.id,
+                    main: a.title,
+                    sub: a.company,
+                    meta: `${STATUS_LABELS[a.status]} · ${formatDate(a.date)}`,
+                  }))}
+                  empty="Aucune activité."
+                />
+              </section>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function List({ rows, empty }: { rows: { id: string; main: string; sub: string | null; meta: string }[]; empty: string }) {
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
+  return (
+    <ul className="divide-y divide-border">
+      {rows.map((r) => (
+        <li key={r.id} className="flex items-center justify-between gap-4 py-2 text-sm">
+          <span className="min-w-0 truncate">
+            {r.main}
+            {r.sub && <span className="text-muted-foreground"> · {r.sub}</span>}
+          </span>
+          <span className="shrink-0 text-xs text-muted-foreground">{r.meta}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function EmptyState({ hasDemo }: { hasDemo: boolean }) {
+  return (
+    <div className="flex flex-col items-start gap-4 rounded-lg border border-dashed border-border p-8">
+      <div>
+        <p className="text-sm font-medium">Aucune candidature sur cette période</p>
+        <p className="mt-1 max-w-md text-sm text-muted-foreground">
+          Les statistiques et le diagramme se construisent uniquement à partir de tes vraies données.
+          L&apos;ajout de candidatures arrive en Phase 2. En attendant, tu peux charger un jeu de démonstration
+          clairement identifié pour voir le rendu.
+        </p>
+      </div>
+      <div className="flex gap-2">
+        {!hasDemo && (
+          <form action={loadDemoAction}>
+            <Button variant="secondary">Charger des données de démonstration</Button>
+          </form>
+        )}
+        <Link href="/settings" className="inline-flex h-9 items-center px-3 text-sm text-muted-foreground hover:text-foreground">
+          Configurer les intégrations
+        </Link>
+      </div>
+    </div>
+  );
+}

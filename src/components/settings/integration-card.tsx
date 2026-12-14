@@ -1,0 +1,153 @@
+"use client";
+
+import { useActionState, useState, useTransition } from "react";
+import {
+  removeIntegrationAction,
+  saveIntegrationAction,
+  testIntegrationAction,
+  type ActionResult,
+} from "@/app/(app)/settings/actions";
+import { Button } from "@/components/ui/button";
+import { Input, Label } from "@/components/ui/input";
+import type { IntegrationStatus } from "@/lib/integrations/types";
+import { cn } from "@/lib/utils";
+import { StatusBadge } from "./status-badge";
+
+export interface IntegrationCardProps {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  capabilities: string[];
+  secretLabel: string;
+  secretPlaceholder: string;
+  fields: { key: string; label: string; placeholder: string }[];
+  setup: string[];
+  costNote?: string;
+  available: boolean;
+  availableInPhase?: number;
+  view: {
+    status: IntegrationStatus;
+    source: "user" | "env" | null;
+    secretHint: string | null;
+    config: Record<string, string>;
+    lastCheckedAt: string | null;
+    lastMessage: string | null;
+  };
+}
+
+export function IntegrationCard(p: IntegrationCardProps) {
+  const [saveState, saveAction, saving] = useActionState<ActionResult | null, FormData>(saveIntegrationAction, null);
+  const [other, setOther] = useState<ActionResult | null>(null);
+  const [busy, startTransition] = useTransition();
+  const result = other ?? saveState;
+  const configured = Boolean(p.view.source);
+
+  return (
+    <div className="border-b border-border py-6 last:border-0">
+      <div className="flex items-start justify-between gap-6">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h3 className="text-sm font-medium">{p.name}</h3>
+            <span className="text-xs text-muted-foreground">{p.category}</span>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{p.description}</p>
+          <p className="mt-1.5 text-xs text-muted-foreground/80">{p.capabilities.join(" · ")}</p>
+        </div>
+        {p.available ? (
+          <StatusBadge
+            status={p.view.status}
+            untested={configured && p.view.status === "not_configured" && !p.view.lastCheckedAt}
+          />
+        ) : (
+          <span className="shrink-0 text-xs text-muted-foreground">Phase {p.availableInPhase}</span>
+        )}
+      </div>
+
+      {p.available && (
+        <form
+          action={(fd) => {
+            setOther(null);
+            saveAction(fd);
+          }}
+          className="mt-4 grid max-w-xl gap-3"
+        >
+          <input type="hidden" name="provider" value={p.id} />
+          {p.fields.map((f) => (
+            <div key={f.key} className="space-y-1.5">
+              <Label htmlFor={`${p.id}-${f.key}`}>{f.label}</Label>
+              <Input
+                id={`${p.id}-${f.key}`}
+                name={f.key}
+                defaultValue={p.view.config[f.key] ?? ""}
+                placeholder={f.placeholder}
+              />
+            </div>
+          ))}
+          <div className="space-y-1.5">
+            <Label htmlFor={`${p.id}-secret`}>{p.secretLabel}</Label>
+            <Input
+              id={`${p.id}-secret`}
+              name="secret"
+              type="password"
+              autoComplete="off"
+              placeholder={
+                p.view.secretHint
+                  ? `${p.view.secretHint} (laisser vide pour garder)`
+                  : p.secretPlaceholder
+              }
+            />
+            {p.view.source === "env" && (
+              <p className="text-xs text-muted-foreground">
+                Clé lue depuis le serveur (.env). Une clé saisie ici la remplace pour ton compte.
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 pt-1">
+            <Button type="submit" variant="primary" size="sm" disabled={saving || busy}>
+              {saving ? "Vérification…" : "Enregistrer et tester"}
+            </Button>
+            {configured && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={saving || busy}
+                onClick={() => startTransition(async () => setOther(await testIntegrationAction(p.id)))}
+              >
+                {busy ? "Test…" : "Tester"}
+              </Button>
+            )}
+            {p.view.source === "user" && (
+              <Button
+                type="button"
+                size="sm"
+                variant="danger"
+                disabled={saving || busy}
+                onClick={() => startTransition(async () => setOther(await removeIntegrationAction(p.id)))}
+              >
+                Retirer la clé
+              </Button>
+            )}
+          </div>
+
+          {(result || p.view.lastMessage) && (
+            <p className={cn("text-xs", result ? (result.ok ? "text-success" : "text-danger") : "text-muted-foreground")}>
+              {result?.message ?? p.view.lastMessage}
+            </p>
+          )}
+        </form>
+      )}
+
+      <details className="mt-3 max-w-xl text-xs text-muted-foreground">
+        <summary className="cursor-pointer select-none hover:text-foreground">Comment configurer</summary>
+        <ol className="mt-2 list-decimal space-y-1 pl-4">
+          {p.setup.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ol>
+        {p.costNote && <p className="mt-2">{p.costNote}</p>}
+      </details>
+    </div>
+  );
+}
