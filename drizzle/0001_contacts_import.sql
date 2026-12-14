@@ -1,0 +1,2 @@
+ALTER TABLE "contacts" ADD COLUMN "notes" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "contacts_user_email_idx" ON "contacts" USING btree ("user_id",lower("email")) WHERE "contacts"."email" is not null;

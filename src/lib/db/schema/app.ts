@@ -140,14 +140,21 @@ export const contacts = pgTable(
     title: text("title"),
     linkedinUrl: text("linkedin_url"),
     email: text("email"),
-    // unknown = still to find, guessed = pattern-based, verified = confirmed by a check.
+    // unknown = still to find, provided = given by the user (import), guessed = pattern-based,
+    // verified = confirmed by a check. A guessed email is never shown as verified.
     emailStatus: text("email_status").notNull().default("unknown"),
     source: text("source"),
+    notes: text("notes"),
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
     isDemo: boolean("is_demo").notNull().default(false),
     ...timestamps,
   },
-  (t) => [index("contacts_user_company_idx").on(t.userId, t.companyId)],
+  (t) => [
+    index("contacts_user_company_idx").on(t.userId, t.companyId),
+    uniqueIndex("contacts_user_email_idx")
+      .on(t.userId, sql`lower(${t.email})`)
+      .where(sql`${t.email} is not null`),
+  ],
 );
 
 export const applications = pgTable(

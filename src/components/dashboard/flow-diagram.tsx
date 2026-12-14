@@ -1,11 +1,12 @@
 "use client";
 
 import { sankey, sankeyLinkHorizontal, type SankeyLink, type SankeyNode } from "d3-sankey";
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { FlowGraph } from "@/lib/stats/funnel";
+import { Filter, ListChecks, Route, X } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { FlowGraph, Status } from "@/lib/stats/funnel";
 import { NODE_TONES, STATUS_LABELS } from "@/lib/stats/labels";
 import { cn, formatDate } from "@/lib/utils";
-import type { Status } from "@/lib/stats/funnel";
 
 interface AppRow {
   id: string;
@@ -18,17 +19,45 @@ interface AppRow {
 
 type N = { id: string; label: string; value: number };
 type L = { source: string; target: string; value: number; applicationIds: string[] };
+type SN = SankeyNode<N, L>;
+type SL = SankeyLink<N, L>;
 
-const HEIGHT = 440;
-const LABEL_SPACE = 190;
+const CARD_H = 46;
+const MIN_HEIGHT = 380;
 
-const fill = (id: string) => `var(--flow-${NODE_TONES[id] ?? "neutral"})`;
+const tone = (id: string) => `var(--flow-${NODE_TONES[id] ?? "neutral"})`;
+const pct = (v: number, total: number) => (total ? `${Math.round((v / total) * 1000) / 10} %` : "–");
 
-export function FlowDiagram({ graph, applications }: { graph: FlowGraph; applications: AppRow[] }) {
+function computeLayout(graph: FlowGraph, width: number, height: number, cardW: number) {
+  return sankey<N, L>()
+    .nodeId((d) => d.id)
+    .nodeWidth(6)
+    .nodePadding(CARD_H + 14)
+    .nodeSort(null)
+    .extent([
+      [1, 6],
+      [Math.max(width - cardW - 14, 240), height - 6],
+    ])({
+    nodes: graph.nodes.map((n) => ({ ...n })),
+    links: graph.links.map((l) => ({ ...l })),
+  });
+}
+
+export function FlowDiagram({
+  graph,
+  applications,
+  period,
+}: {
+  graph: FlowGraph;
+  applications: AppRow[];
+  period: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  const [selected, setSelected] = useState<{ label: string; ids: string[] } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ node: SN; x: number; y: number } | null>(null);
+  const [list, setList] = useState<{ label: string; ids: string[] } | null>(null);
 
   useEffect(() => {
     if (!ref.current) return;
@@ -37,100 +66,201 @@ export function FlowDiagram({ graph, applications }: { graph: FlowGraph; applica
     return () => ro.disconnect();
   }, []);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const cardW = width < 900 ? 124 : 156;
+  const total = graph.nodes.find((n) => n.id === "applications")?.value ?? 0;
+
   const layout = useMemo(() => {
     if (width === 0 || graph.nodes.length === 0) return null;
-    const generator = sankey<N, L>()
-      .nodeId((d) => d.id)
-      .nodeWidth(5)
-      .nodePadding(22)
-      .nodeSort(null)
-      .extent([
-        [1, 8],
-        [Math.max(width - LABEL_SPACE, 200), HEIGHT - 8],
-      ]);
-    return generator({
-      nodes: graph.nodes.map((n) => ({ ...n })),
-      links: graph.links.map((l) => ({ ...l })),
-    });
-  }, [graph, width]);
+    // First pass to count nodes per column, then grow the height so cards never overlap.
+    const first = computeLayout(graph, width, MIN_HEIGHT, cardW);
+    const perColumn = new Map<number, number>();
+    first.nodes.forEach((n) => perColumn.set(n.depth ?? 0, (perColumn.get(n.depth ?? 0) ?? 0) + 1));
+    const needed = Math.max(...perColumn.values()) * (CARD_H + 24);
+    const height = Math.max(MIN_HEIGHT, needed);
+    return { ...(height === MIN_HEIGHT ? first : computeLayout(graph, width, height, cardW)), height };
+  }, [graph, width, cardW]);
+
+  // Applications that go through the focused node: used to light up their whole path.
+  const focus = pinned ?? hover;
+  const focusIds = useMemo(() => (focus ? new Set(graph.members[focus] ?? []) : null), [focus, graph.members]);
+  const linkLit = useCallback(
+    (l: SL) => !focusIds || l.applicationIds.some((id) => focusIds.has(id)),
+    [focusIds],
+  );
+  const nodeLit = (n: SN) => !focusIds || (graph.members[n.id] ?? []).some((id) => focusIds.has(id));
 
   const byId = useMemo(() => new Map(applications.map((a) => [a.id, a])), [applications]);
-  const selectedApps = selected ? selected.ids.map((id) => byId.get(id)).filter(Boolean) as AppRow[] : [];
+  const listed = list ? (list.ids.map((id) => byId.get(id)).filter(Boolean) as AppRow[]) : [];
 
   return (
     <div>
-      <div ref={ref} className="w-full">
+      <div ref={ref} className="relative w-full" onClick={() => setMenu(null)}>
         {layout && (
-          <svg width={width} height={HEIGHT} role="img" aria-label="Flux des candidatures">
+          <svg width={width} height={layout.height} role="img" aria-label="Flux des candidatures">
+            <defs>
+              <filter id="card-shadow" x="-20%" y="-30%" width="140%" height="170%">
+                <feDropShadow dx="0" dy="3" stdDeviation="5" floodColor="#0f172a" floodOpacity="0.08" />
+              </filter>
+              {layout.links.map((l, i) => {
+                const s = l.source as SN;
+                const t = l.target as SN;
+                return (
+                  <linearGradient key={i} id={`flow-${i}`} gradientUnits="userSpaceOnUse" x1={s.x1} x2={t.x0}>
+                    <stop offset="0%" stopColor={tone(s.id)} />
+                    <stop offset="100%" stopColor={tone(t.id)} />
+                  </linearGradient>
+                );
+              })}
+            </defs>
+
             <g fill="none">
-              {layout.links.map((l: SankeyLink<N, L>, i) => {
-                const target = l.target as SankeyNode<N, L>;
-                const key = `${(l.source as SankeyNode<N, L>).id}-${target.id}`;
+              {layout.links.map((l, i) => {
+                const s = l.source as SN;
+                const t = l.target as SN;
+                const lit = linkLit(l);
                 return (
                   <path
                     key={i}
                     d={sankeyLinkHorizontal()(l) ?? undefined}
-                    stroke={fill(target.id)}
-                    strokeWidth={Math.max(1, l.width ?? 1)}
-                    strokeOpacity={hover === key ? 0.75 : 0.4}
-                    className="cursor-pointer transition-[stroke-opacity]"
-                    onMouseEnter={() => setHover(key)}
+                    stroke={`url(#flow-${i})`}
+                    strokeWidth={Math.max(1.5, l.width ?? 1)}
+                    strokeOpacity={focusIds ? (lit ? 0.7 : 0.05) : 0.32}
+                    className="cursor-pointer transition-[stroke-opacity] duration-200"
+                    onMouseEnter={() => setHover(t.id)}
                     onMouseLeave={() => setHover(null)}
-                    onClick={() =>
-                      setSelected({
-                        label: `${(l.source as SankeyNode<N, L>).label} → ${target.label}`,
-                        ids: l.applicationIds,
-                      })
-                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setList({ label: `${s.label} → ${t.label}`, ids: l.applicationIds });
+                    }}
                   >
-                    <title>{`${(l.source as SankeyNode<N, L>).label} → ${target.label} : ${l.value}`}</title>
+                    <title>{`${s.label} → ${t.label} : ${l.value}`}</title>
                   </path>
                 );
               })}
             </g>
-            {layout.nodes.map((n) => (
-              <g
-                key={n.id}
-                className="cursor-pointer"
-                onClick={() => setSelected({ label: n.label, ids: graph.members[n.id] ?? [] })}
-              >
-                <rect
-                  x={n.x0}
-                  y={n.y0}
-                  width={(n.x1 ?? 0) - (n.x0 ?? 0)}
-                  height={Math.max(2, (n.y1 ?? 0) - (n.y0 ?? 0))}
-                  rx={1.5}
-                  fill={fill(n.id)}
-                />
-                <text
-                  x={(n.x1 ?? 0) + 8}
-                  y={((n.y0 ?? 0) + (n.y1 ?? 0)) / 2}
-                  dy="0.35em"
-                  className="fill-foreground text-[12px] font-medium"
+
+            {layout.nodes.map((n) => {
+              const lit = nodeLit(n);
+              const x0 = n.x0 ?? 0;
+              const x1 = n.x1 ?? 0;
+              const y0 = n.y0 ?? 0;
+              const y1 = n.y1 ?? 0;
+              const cardY = Math.min(Math.max(y0, 2), layout.height - CARD_H - 2);
+              return (
+                <g
+                  key={n.id}
+                  className="cursor-pointer transition-opacity duration-200"
+                  opacity={lit ? 1 : 0.35}
+                  onMouseEnter={() => setHover(n.id)}
+                  onMouseLeave={() => setHover(null)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const box = ref.current!.getBoundingClientRect();
+                    setMenu({ node: n, x: Math.min(x1 + 10, box.width - 230), y: cardY + CARD_H + 6 });
+                  }}
                 >
-                  {n.label}
-                  <tspan className="fill-muted-foreground font-normal" dx={6}>
-                    {n.value}
-                  </tspan>
-                </text>
-              </g>
-            ))}
+                  <rect x={x0} y={y0} width={x1 - x0} height={Math.max(3, y1 - y0)} rx={2} fill={tone(n.id)} />
+                  <g transform={`translate(${x1 + 6}, ${cardY})`}>
+                    <rect
+                      width={cardW}
+                      height={CARD_H}
+                      rx={8}
+                      className="fill-surface stroke-border"
+                      strokeWidth={1}
+                      filter="url(#card-shadow)"
+                    />
+                    <circle cx={13} cy={17} r={3.5} fill={tone(n.id)} />
+                    <text x={23} y={21} className="fill-foreground text-[11.5px] font-medium">
+                      {n.label}
+                    </text>
+                    <text x={13} y={36} className="fill-muted-foreground text-[10.5px]">
+                      {n.value} candidature{n.value > 1 ? "s" : ""}
+                    </text>
+                    <text x={cardW - 10} y={36} textAnchor="end" className="fill-foreground text-[10.5px] font-semibold tabular-nums">
+                      {pct(n.value, total)}
+                    </text>
+                  </g>
+                </g>
+              );
+            })}
           </svg>
+        )}
+
+        {menu && (
+          <div
+            className="absolute z-10 w-56 overflow-hidden rounded-lg border border-border bg-surface text-sm shadow-[0_12px_40px_-12px_rgba(15,23,42,0.25)]"
+            style={{ left: menu.x, top: menu.y }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="border-b border-border px-3 py-2.5">
+              <p className="font-medium">{menu.node.label}</p>
+              <p className="text-xs text-muted-foreground">
+                {menu.node.value} candidatures · {pct(menu.node.value, total)}
+              </p>
+            </div>
+            <MenuItem
+              icon={ListChecks}
+              onClick={() => {
+                setList({ label: menu.node.label, ids: graph.members[menu.node.id] ?? [] });
+                setMenu(null);
+              }}
+            >
+              Voir les candidatures
+            </MenuItem>
+            <MenuItem
+              icon={Route}
+              onClick={() => {
+                setPinned(pinned === menu.node.id ? null : menu.node.id);
+                setMenu(null);
+              }}
+            >
+              {pinned === menu.node.id ? "Ne plus isoler" : "Isoler ce parcours"}
+            </MenuItem>
+            <Link
+              href={`/?period=${period}&kind=spontaneous`}
+              scroll={false}
+              className="flex items-center gap-2.5 px-3 py-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Filter className="size-3.5" /> Seulement les spontanées
+            </Link>
+            <Link
+              href={`/?period=${period}&kind=job`}
+              scroll={false}
+              className="flex items-center gap-2.5 px-3 py-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Filter className="size-3.5" /> Seulement les offres publiées
+            </Link>
+          </div>
         )}
       </div>
 
-      {selected && (
+      {pinned && (
+        <button
+          onClick={() => setPinned(null)}
+          className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary"
+        >
+          Parcours isolé : {graph.nodes.find((n) => n.id === pinned)?.label} <X className="size-3" />
+        </button>
+      )}
+
+      {list && (
         <div className="mt-6 border-t border-border pt-5">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-sm font-medium">
-              {selected.label} <span className="text-muted-foreground">· {selectedApps.length}</span>
+              {list.label} <span className="text-muted-foreground">· {listed.length}</span>
             </p>
-            <button onClick={() => setSelected(null)} className="text-xs text-muted-foreground hover:text-foreground">
+            <button onClick={() => setList(null)} className="text-xs text-muted-foreground hover:text-foreground">
               Fermer
             </button>
           </div>
           <ul className="max-h-72 divide-y divide-border overflow-auto">
-            {selectedApps.map((a) => (
+            {listed.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-4 py-2 text-sm">
                 <span className="min-w-0 truncate">
                   {a.title}
@@ -149,5 +279,24 @@ export function FlowDiagram({ graph, applications }: { graph: FlowGraph; applica
         </div>
       )}
     </div>
+  );
+}
+
+function MenuItem({
+  icon: Icon,
+  children,
+  onClick,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  children: React.ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      <Icon className="size-3.5" /> {children}
+    </button>
   );
 }

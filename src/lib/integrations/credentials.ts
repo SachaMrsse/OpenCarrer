@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { decryptSecret, encryptSecret, secretHint } from "@/lib/crypto";
 import { db, schema } from "@/lib/db";
-import { getIntegration, type IntegrationDefinition } from "./registry";
+import { getIntegration, hasCredentials, type IntegrationDefinition } from "./registry";
 import type { IntegrationStatus, ResolvedCredential, VerifyResult } from "./types";
 
 const { integrationCredentials: ic } = schema;
@@ -51,11 +51,11 @@ export interface IntegrationView {
 export async function getIntegrationView(userId: string, def: IntegrationDefinition): Promise<IntegrationView> {
   const row = await findRow(userId, def.id);
   const resolved = def.available ? await resolveCredential(userId, def) : null;
-  const hasSecret = Boolean(resolved?.secret);
+  const ready = resolved ? hasCredentials(def, resolved) : false;
   return {
     id: def.id,
-    status: hasSecret ? (row?.status ?? "not_configured") : "not_configured",
-    source: resolved?.source ?? null,
+    status: ready ? (row?.status ?? "not_configured") : "not_configured",
+    source: ready ? (resolved?.source ?? "env") : null,
     secretHint: row?.secretHint ?? (resolved?.source === "env" ? "variable d'environnement" : null),
     config: resolved?.config ?? {},
     lastCheckedAt: row?.lastCheckedAt?.toISOString() ?? null,
@@ -109,8 +109,12 @@ export async function verifyIntegration(userId: string, provider: string): Promi
     return { status: "connection_error", message: "Intégration pas encore disponible." };
   }
   const cred = await resolveCredential(userId, def);
-  if (!cred.secret) {
-    return { status: "connection_error", message: "Aucune clé configurée." };
+  if (!hasCredentials(def, cred)) {
+    const result: VerifyResult = def.requiresSecret
+      ? { status: "connection_error", message: "Aucune clé configurée." }
+      : await def.verify(cred);
+    await recordVerification(userId, provider, result);
+    return result;
   }
   const result = await def.verify(cred);
   await recordVerification(userId, provider, result);

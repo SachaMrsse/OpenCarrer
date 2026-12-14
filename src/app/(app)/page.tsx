@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { FlowDiagram } from "@/components/dashboard/flow-diagram";
 import { DashboardFilters } from "@/components/dashboard/filters";
+import { Onboarding } from "@/components/dashboard/onboarding";
 import { StatRow } from "@/components/dashboard/stat-row";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
+import { getOnboarding } from "@/lib/data/onboarding";
 import { loadApplications, PERIODS, type KindFilter, type PeriodKey } from "@/lib/data/dashboard";
 import { getHiddenWidgets } from "@/lib/data/settings";
 import { hasDemoData } from "@/lib/demo/seed";
@@ -25,11 +27,13 @@ export default async function DashboardPage({
   const period = (PERIODS.some((p) => p.key === sp.period) ? sp.period : "90d") as PeriodKey;
   const kind = (KINDS.includes(sp.kind as KindFilter) ? sp.kind : "all") as KindFilter;
 
-  const [apps, hidden, demo] = await Promise.all([
+  const [apps, hidden, demo, steps] = await Promise.all([
     loadApplications(user.id, period, kind),
     getHiddenWidgets(user.id),
     hasDemoData(user.id),
+    getOnboarding(user.id),
   ]);
+  const onboardingDone = steps.filter((s) => !s.optional).every((s) => s.done);
   const stats = computeStats(apps);
   const graph = buildFlow(apps);
   const show = (id: string) => !hidden.includes(id);
@@ -42,6 +46,8 @@ export default async function DashboardPage({
         description="Ta recherche en un coup d'œil."
         actions={<DashboardFilters period={period} kind={kind} />}
       />
+
+      {!onboardingDone && <Onboarding steps={steps} />}
 
       {demo && (
         <div className="mb-8 flex items-center justify-between rounded-md bg-warning/10 px-4 py-2.5 text-sm">
@@ -62,10 +68,14 @@ export default async function DashboardPage({
 
           {show("flow") && (
             <section>
-              <h2 className="mb-4 text-sm font-medium">Flux des candidatures</h2>
+              <div className="mb-4 flex items-baseline justify-between">
+                <h2 className="text-sm font-medium">Flux des candidatures</h2>
+                <p className="text-xs text-muted-foreground">Survole pour suivre un parcours · clique pour segmenter</p>
+              </div>
               {graph.nodes.length > 0 ? (
                 <FlowDiagram
                   graph={graph}
+                  period={period}
                   applications={apps.map(({ id, title, company, status, date, kind }) => ({
                     id, title, company, status, date, kind,
                   }))}
