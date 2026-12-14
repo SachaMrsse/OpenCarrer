@@ -70,7 +70,7 @@ const STATUS_WORDS: [string, Status][] = [
 
 const TERMINAL: Status[] = ["rejected", "no_response", "withdrawn", "accepted"];
 
-/** Maps a free-text status ("Envoyé", "Refus", "Entretien") to a Ross status. */
+/** Maps a free-text status ("Envoyé", "Refus", "Entretien") to a CarIn status. */
 export function mapStatus(raw: string): Status {
   const s = normalizeHeader(raw);
   if (!s) return "saved";

@@ -77,7 +77,7 @@ function withTab(table: Sheet | null, tab: string): Sheet | null {
 
 /** Stacks several tables into one, aligning columns by header name. */
 export function mergeTables(tables: Sheet[]): Sheet {
-  // Columns are aligned by meaning when Ross recognizes them ("Fiabilite" and "Fiabilité du mail"
+  // Columns are aligned by meaning when CarIn recognizes them ("Fiabilite" and "Fiabilité du mail"
   // are the same field), otherwise by header name.
   const keyOf = (t: Sheet) => {
     const fields = new Map(Object.entries(detectColumns(t.headers)).map(([f, i]) => [i as number, `field:${f}`]));

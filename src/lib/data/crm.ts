@@ -71,7 +71,7 @@ export async function importContacts(userId: string, rows: ImportRow[], source: 
   const byDomain = new Map(existing.filter((c) => c.domain).map((c) => [c.domain!, c.id]));
   const byName = new Map(existing.map((c) => [normalizeName(c.name), c.id]));
 
-  // A target list also follows the companies Ross already knew (duplicate rows included).
+  // A target list also follows the companies CarIn already knew (duplicate rows included).
   if (opts.follow) {
     const known = new Set<string>();
     rows.forEach((r, i) => {
@@ -164,7 +164,7 @@ export async function importContacts(userId: string, rows: ImportRow[], source: 
     }
   });
 
-  // A target list also completes companies Ross already knew: targeting fields are filled when empty,
+  // A target list also completes companies CarIn already knew: targeting fields are filled when empty,
   // never overwritten.
   if (opts.follow) {
     for (const r of rows) {

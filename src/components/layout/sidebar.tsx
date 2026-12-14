@@ -51,9 +51,9 @@ export function Sidebar({ userName }: { userName: string }) {
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-border/70 bg-background px-3 py-5">
       <Link href="/" className="mb-6 flex items-center gap-2 px-2">
         <span className="grid size-6 place-items-center rounded-md bg-foreground font-mono text-xs font-semibold text-background">
-          r
+          c
         </span>
-        <span className="font-mono text-[15px] tracking-tight">ross</span>
+        <span className="font-mono text-[15px] tracking-tight">carin</span>
         <span className="rounded bg-foreground px-1 py-px font-mono text-[9px] tracking-widest text-background">
           BETA
         </span>

@@ -1,4 +1,4 @@
-# Ross
+# CarIn
 
 An open-source, self-hosted **career operating system**: track job applications, prospect companies for
 spontaneous applications, find the right people to contact, and get help from AI agents you control.
@@ -15,7 +15,7 @@ spontaneous applications, find the right people to contact, and get help from AI
 - **An assistant that saves tokens.** Targeted CV, cover letter, cold email, LinkedIn note or form answer, written
   from a compact profile you fill once, instead of resending your whole CV and history on every request.
 - **Your mailbox, drafts only.** Outlook / Microsoft 365 with "Sign in with Microsoft", or Gmail, iCloud and any
-  IMAP mailbox with an app password. Ross prepares drafts with your CV attached, you press send.
+  IMAP mailbox with an app password. CarIn prepares drafts with your CV attached, you press send.
 - **Spontaneous targets in four tiers** (emerging, recognized, well-known, tech and labs), each with its
   decision-maker, email reliability, LinkedIn and follow-up date, filterable by tier, country, target and priority.
 - **Real numbers only.** The dashboard and its Sankey diagram come from your own application history.

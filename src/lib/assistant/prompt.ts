@@ -74,7 +74,7 @@ export interface AssistantInput {
   recipient?: string;
   offer?: string;
   question?: string;
-  /** What Ross already knows about the company (filled server-side from the CRM). */
+  /** What CarIn already knows about the company (filled server-side from the CRM). */
   companyInfo?: string;
 }
 
@@ -107,7 +107,7 @@ const FORMAT: Record<Task, string> = {
 export function buildSystemPrompt(task: Task, language: Language) {
   const lang = language === "fr" ? "français" : "English";
   return [
-    "Tu es Ross, l'assistant de candidature du candidat décrit dans <candidat>.",
+    "Tu es CarIn, l'assistant de candidature du candidat décrit dans <candidat>.",
     `Langue de la réponse : ${lang}.`,
     "Règles non négociables :",
     "- N'utilise QUE les faits du profil. N'invente aucune expérience, aucun chiffre, aucune compétence, aucun diplôme.",

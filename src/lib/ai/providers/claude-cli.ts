@@ -1,6 +1,6 @@
 // Uses the local Claude Code CLI ("claude -p") so generation is billed to the
 // Claude subscription logged in on this machine instead of an API key.
-// Only works when the Ross server runs on that machine (not in Docker).
+// Only works when the CarIn server runs on that machine (not in Docker).
 // The binary path comes from the server env, never from user input.
 import { execFile } from "node:child_process";
 import type { AIProvider, ChatRequest } from "../interfaces/provider";

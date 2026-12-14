@@ -4,7 +4,7 @@ import type { DraftInput } from "./imap";
 
 // Outlook / Microsoft 365 through Microsoft Graph with OAuth 2.0. Microsoft turned
 // off password logins for IMAP in 2024, so this is the only reliable way in.
-// Ross asks for Mail.ReadWrite to CREATE DRAFTS only. It never sends.
+// CarIn asks for Mail.ReadWrite to CREATE DRAFTS only. It never sends.
 //
 // Each self-hosted instance registers its own app in Microsoft Entra
 // (MICROSOFT_CLIENT_ID / MICROSOFT_CLIENT_SECRET): see docs/integrations.md.

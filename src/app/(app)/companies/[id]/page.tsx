@@ -88,7 +88,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
 
       <Block
         title="1. Pourquoi eux"
-        hint="Ross lit leur site (Exa) pour trouver une vraie raison de les contacter. Environ 1 requête Exa."
+        hint="CarIn lit leur site (Exa) pour trouver une vraie raison de les contacter. Environ 1 requête Exa."
       >
         {company.intel ? (
           <p className="mb-4 whitespace-pre-wrap text-sm leading-relaxed">{company.intel}</p>

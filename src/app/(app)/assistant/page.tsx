@@ -39,10 +39,10 @@ export default async function AssistantPage() {
       <PageHeader
         eyebrow="Assistant"
         title="Un document prêt pour chaque candidature"
-        description="Choisis ce que tu veux, donne l'entreprise ou l'offre, Ross rédige à partir de ton profil. Rien n'est envoyé."
+        description="Choisis ce que tu veux, donne l'entreprise ou l'offre, CarIn rédige à partir de ton profil. Rien n'est envoyé."
       />
       <div className="-mt-4 mb-8 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span>Ce que Ross utilise :</span>
+        <span>Ce que CarIn utilise :</span>
         {known.map((k) => (
           <span key={k.label} className="inline-flex items-center gap-1.5">
             <span className={k.ok ? "size-1.5 rounded-full bg-success" : "size-1.5 rounded-full bg-warning"} />

@@ -1,4 +1,4 @@
-// Ross domain tables. Every row belongs to one user (user_id), which keeps
+// CarIn domain tables. Every row belongs to one user (user_id), which keeps
 // the schema multi-user ready. Authorization is enforced in the server layer.
 import { sql } from "drizzle-orm";
 import {
@@ -287,8 +287,8 @@ export const agentRuns = pgTable(
   (t) => [index("agent_runs_user_idx").on(t.userId, t.startedAt)],
 );
 
-// Personalized outreach emails. "draft" lives only in Ross; "in_mailbox"
-// means it was saved to the user's Drafts folder. Ross never sends.
+// Personalized outreach emails. "draft" lives only in CarIn; "in_mailbox"
+// means it was saved to the user's Drafts folder. CarIn never sends.
 export const emailDrafts = pgTable(
   "email_drafts",
   {

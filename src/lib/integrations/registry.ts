@@ -70,8 +70,8 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     ],
     setup: [
       "Installe Claude Code et connecte-toi avec ton compte Claude : claude puis /login.",
-      "Ajoute CLAUDE_CLI_ENABLED=true dans .env.local, puis relance Ross.",
-      "Fonctionne seulement si Ross tourne sur la même machine (pas dans Docker).",
+      "Ajoute CLAUDE_CLI_ENABLED=true dans .env.local, puis relance CarIn.",
+      "Fonctionne seulement si CarIn tourne sur la même machine (pas dans Docker).",
     ],
     costNote:
       "Consomme les limites d'usage de ton abonnement Claude. Le CLI est lancé sans aucun outil : il ne peut ni lire tes fichiers ni exécuter de commandes.",
@@ -246,7 +246,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     name: "OpenClaw",
     category: "Agents",
     requiresSecret: true,
-    description: "Orchestration des agents Ross : un agent par action.",
+    description: "Orchestration des agents CarIn : un agent par action.",
     capabilities: ["Career Manager", "Sous-agents", "Skills", "Automatisations"],
     secretLabel: "Token du gateway",
     secretPlaceholder: "Token d'authentification du gateway",
@@ -264,7 +264,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
       "Lance le gateway : openclaw daemon start (ou openclaw gateway).",
       "Active l'API HTTP : gateway.http.endpoints.chatCompletions.enabled = true.",
       "Récupère le token du gateway (openclaw dashboard l'utilise) et colle-le ici.",
-      "Installe les agents Ross : voir openclaw/README.md dans le repo.",
+      "Installe les agents CarIn : voir openclaw/README.md dans le repo.",
     ],
     costNote: "Ce token donne un accès opérateur complet à ton gateway. Garde le gateway en local (loopback).",
     available: true,
@@ -282,7 +282,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     requiresSecret: true,
     oauth: true,
     description:
-      "Ta boîte Outlook, Hotmail ou Microsoft 365 (école, entreprise), connectée par Microsoft. Ross crée des brouillons, n'envoie jamais rien.",
+      "Ta boîte Outlook, Hotmail ou Microsoft 365 (école, entreprise), connectée par Microsoft. CarIn crée des brouillons, n'envoie jamais rien.",
     capabilities: ["Brouillons", "Pièces jointes"],
     secretLabel: "",
     secretPlaceholder: "",
@@ -311,7 +311,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     category: "Email",
     requiresSecret: true,
     description:
-      "Ta boîte mail pour préparer des brouillons de candidature et repérer les réponses. Ross n'envoie jamais rien.",
+      "Ta boîte mail pour préparer des brouillons de candidature et repérer les réponses. CarIn n'envoie jamais rien.",
     capabilities: ["Brouillons", "Pièces jointes", "Détection des réponses"],
     secretLabel: "Mot de passe d'application",
     secretPlaceholder: "16 caractères, pas ton mot de passe habituel",

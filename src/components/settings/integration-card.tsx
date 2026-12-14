@@ -30,6 +30,8 @@ export interface IntegrationCardProps {
   availableInPhase?: number;
   /** Connected through an OAuth redirect (Microsoft) instead of a pasted key. */
   oauth?: boolean;
+  /** False when the server has no OAuth app configured (Microsoft client id and secret). */
+  oauthReady?: boolean;
   view: {
     status: IntegrationStatus;
     source: "user" | "env" | null;
@@ -75,7 +77,45 @@ export function IntegrationCard(p: IntegrationCardProps) {
       </ol>
       {p.costNote && <p className="mt-2 max-w-xl text-xs text-muted-foreground/80">{p.costNote}</p>}
 
-      {p.available && p.oauth && (
+      {p.id === "email" && p.view.status === "invalid_credentials" && (
+        <div role="alert" className="mt-4 max-w-xl rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
+          <p className="font-medium">Ton mot de passe habituel ne marchera jamais ici.</p>
+          <p className="mt-1 text-muted-foreground">
+            Google refuse les connexions d&apos;apps avec le mot de passe du compte. Il faut un « mot de passe
+            d&apos;application » : 16 lettres, créé pour CarIn seulement, révocable à tout moment.
+          </p>
+          <ol className="mt-2 list-decimal space-y-1 pl-4 text-muted-foreground">
+            <li>Active la validation en 2 étapes de ton compte Google (obligatoire).</li>
+            <li>
+              Ouvre{" "}
+              <a
+                className="font-medium text-foreground underline"
+                href="https://myaccount.google.com/apppasswords"
+                target="_blank"
+                rel="noreferrer"
+              >
+                myaccount.google.com/apppasswords
+              </a>
+              , nomme-le « CarIn » et copie les 16 lettres.
+            </li>
+            <li>Colle-les ci-dessous dans « Mot de passe d&apos;application », puis Enregistrer et tester.</li>
+          </ol>
+        </div>
+      )}
+
+      {p.available && p.oauth && p.oauthReady === false && (
+        <div className="mt-4 max-w-xl rounded-lg border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
+          <p className="font-medium text-foreground">Pas encore activé sur cette installation.</p>
+          <p className="mt-1">
+            Microsoft exige que la personne qui héberge CarIn crée d&apos;abord une app gratuite sur
+            entra.microsoft.com, puis ajoute MICROSOFT_CLIENT_ID et MICROSOFT_CLIENT_SECRET au serveur (étapes dans
+            docs/integrations.md). Les boîtes d&apos;école ou d&apos;entreprise bloquent souvent ce type d&apos;app : le
+            plus simple est de connecter une adresse Gmail.
+          </p>
+        </div>
+      )}
+
+      {p.available && p.oauth && p.oauthReady !== false && (
         <div className="mt-4 space-y-3">
           {p.view.config.user && p.view.source === "user" && (
             <p className="text-sm">

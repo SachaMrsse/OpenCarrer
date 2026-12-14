@@ -36,7 +36,6 @@ export function FolderCard({
   cta?: string;
 }) {
   const t = (tone % 6) + 1;
-  const mono = t % 2 === 0;
   return (
     <Link
       href={href}
@@ -57,17 +56,8 @@ export function FolderCard({
           className="relative flex h-full flex-col justify-between overflow-hidden rounded-lg p-4 shadow-sm ring-1 ring-black/10"
           style={{ background: `var(--track-${t}-ink)`, backgroundImage: TEXTURES[t - 1] }}
         >
-          <span className="self-end font-mono text-[10px] tracking-widest text-white/85">ross</span>
-          <p
-            className={cn(
-              "text-white drop-shadow-sm",
-              mono
-                ? "font-mono text-lg leading-tight tracking-wide uppercase"
-                : "text-[1.7rem] leading-[0.95] font-semibold tracking-tight",
-            )}
-          >
-            {cover}
-          </p>
+          <span className="self-end font-mono text-[10px] tracking-widest text-white/85">carin</span>
+          <p className="font-serif text-[2rem] leading-[0.95] tracking-tight text-white drop-shadow-sm">{cover}</p>
         </div>
       </div>
       {status && (
@@ -75,7 +65,7 @@ export function FolderCard({
           {status}
         </span>
       )}
-      <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
+      <h3 className="text-base font-semibold tracking-tight">{title}</h3>
       <ul className="mt-2 space-y-1 text-sm text-foreground/75">
         {points.map((p) => (
           <li key={p} className="flex gap-2">
@@ -85,7 +75,7 @@ export function FolderCard({
         ))}
       </ul>
       {stats && (
-        <span className="mt-4 self-start rounded-full bg-white/60 px-3 py-1 font-mono text-[11px] tracking-wider text-foreground/75 uppercase dark:bg-black/25">
+        <span className="mt-4 self-start rounded-full bg-white/60 px-3 py-1 font-mono text-[10.5px] whitespace-nowrap text-foreground/75 dark:bg-black/25">
           {stats}
         </span>
       )}

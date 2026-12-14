@@ -24,7 +24,8 @@ export async function resolveAI(userId: string): Promise<ResolvedAI | null> {
     const cli = await resolveCredential(userId, getIntegration("claude-cli")!);
     if (!cli.ownerAccess || !claudeCliEnabled()) choice = "auto";
   }
-  const candidates = choice === "auto" ? AI_ORDER : [choice];
+  // The chosen AI first; if it is not connected, the others rather than nothing.
+  const candidates = choice === "auto" ? AI_ORDER : [choice, ...AI_ORDER.filter((id) => id !== choice)];
   for (const id of candidates) {
     const def = getIntegration(id)!;
     const cred = await resolveCredential(userId, def);

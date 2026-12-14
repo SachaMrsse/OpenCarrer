@@ -11,8 +11,11 @@ import { cn } from "@/lib/utils";
 export function ImportPanel({
   onDone,
   mode = "contacts",
+  compact = false,
 }: {
   onDone?: () => void;
+  /** Just a button until a file is chosen (no drop zone). */
+  compact?: boolean;
   /** "spontaneous": a list of target companies, with or without a person per row. */
   mode?: "contacts" | "spontaneous";
 }) {
@@ -92,7 +95,13 @@ export function ImportPanel({
 
   return (
     <div className="rounded-lg border border-border bg-surface p-5">
-      {!analysis && (
+      {!analysis && compact && (
+        <Button type="button" variant="ink" disabled={pending} onClick={() => inputRef.current?.click()}>
+          <Upload className="size-4" strokeWidth={1.75} />
+          {pending ? "Lecture du fichier…" : "Importer ma liste (Excel)"}
+        </Button>
+      )}
+      {!analysis && !compact && (
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
@@ -117,7 +126,7 @@ export function ImportPanel({
           </span>
           <span className="text-xs text-muted-foreground">
             {mode === "spontaneous"
-              ? "Ta liste d'entreprises cibles (.xlsx ou .csv). Ross garde l'entreprise, le site, le décideur, son email et la ville, et ignore le reste."
+              ? "Ta liste d'entreprises cibles (.xlsx ou .csv). CarIn garde l'entreprise, le site, le décideur, son email et la ville, et ignore le reste."
               : ".xlsx ou .csv, 5 Mo max. La première ligne doit contenir les noms de colonnes."}
           </span>
         </button>

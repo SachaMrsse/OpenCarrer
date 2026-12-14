@@ -169,7 +169,7 @@ export function AssistantForm({ companies, aiReady }: { companies: string[]; aiR
             </div>
             {companies.length > 0 && (
               <p className="-mt-1 text-xs text-muted-foreground">
-                Si l&apos;entreprise est dans tes contacts, Ross réutilise ce qu&apos;il sait déjà d&apos;elle.
+                Si l&apos;entreprise est dans tes contacts, CarIn réutilise ce qu&apos;il sait déjà d&apos;elle.
               </p>
             )}
 
@@ -256,7 +256,7 @@ export function AssistantForm({ companies, aiReady }: { companies: string[]; aiR
             {pending ? (
               <div className="flex min-h-72 flex-col items-center justify-center gap-3 p-8 text-sm text-muted-foreground">
                 <span className="size-4 animate-spin rounded-full border-2 border-border border-t-foreground" />
-                Ross rédige, 15 à 40 secondes.
+                CarIn rédige, 15 à 40 secondes.
               </div>
             ) : state?.ok ? (
               <>
@@ -275,7 +275,7 @@ export function AssistantForm({ companies, aiReady }: { companies: string[]; aiR
             )}
           </Card>
           <p className="text-xs text-muted-foreground">
-            Ross n&apos;utilise que ton profil et ton CV : rien n&apos;est inventé, rien n&apos;est envoyé. Relis avant
+            CarIn n&apos;utilise que ton profil et ton CV : rien n&apos;est inventé, rien n&apos;est envoyé. Relis avant
             de copier.
           </p>
           <div className="flex items-center justify-between gap-3">

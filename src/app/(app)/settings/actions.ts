@@ -88,8 +88,8 @@ export async function createTestDraftAction(provider: string): Promise<ActionRes
       user.id,
       {
         to,
-        subject: "Ross : brouillon de test",
-        text: "Ce brouillon a été créé par Ross pour vérifier la connexion. Tu peux le supprimer.",
+        subject: "CarIn : brouillon de test",
+        text: "Ce brouillon a été créé par CarIn pour vérifier la connexion. Tu peux le supprimer.",
       },
       only,
     );

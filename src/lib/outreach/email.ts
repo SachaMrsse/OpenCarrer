@@ -11,7 +11,7 @@ import { buildSystemPrompt, buildUserPrompt, parseEmail, type Language } from ".
 
 const { emailDrafts, contacts, profiles, applications, applicationEvents, user: users } = schema;
 
-/** Writes a personalized email with the configured AI and stores it as a Ross draft. */
+/** Writes a personalized email with the configured AI and stores it as a CarIn draft. */
 export async function generateOutreachEmail(
   userId: string,
   companyId: string,

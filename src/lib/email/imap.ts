@@ -4,7 +4,7 @@ import MailComposer from "nodemailer/lib/mail-composer";
 import type { VerifyResult } from "@/lib/integrations/types";
 
 // Email via IMAP + app password: works with Gmail, Outlook, iCloud, Fastmail...
-// Ross only creates DRAFTS (IMAP APPEND to the Drafts folder) and reads
+// CarIn only creates DRAFTS (IMAP APPEND to the Drafts folder) and reads
 // the inbox to detect replies. It never sends: you send from your mail app.
 
 export interface EmailConnection {
@@ -90,7 +90,7 @@ export async function verifyEmail(conn: EmailConnection): Promise<VerifyResult> 
       return {
         status: "requires_authorization",
         message:
-          "Microsoft refuse les mots de passe en IMAP depuis septembre 2024 (Outlook, Hotmail et la plupart des adresses d'école). Il faut une connexion OAuth, pas encore disponible dans Ross : utilise une adresse Gmail en attendant.",
+          "Microsoft refuse les mots de passe en IMAP depuis septembre 2024 (Outlook, Hotmail et la plupart des adresses d'école). Il faut une connexion OAuth, pas encore disponible dans CarIn : utilise une adresse Gmail en attendant.",
       };
     }
     if (e.authenticationFailed) {

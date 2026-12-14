@@ -6,7 +6,7 @@ Statuses: Connecté, Non configuré, Non testé, Erreur de connexion, Identifian
 
 ## AI: which one is used?
 
-"IA utilisée par Ross" picks the provider. **Automatique** tries, in order: Claude subscription (CLI, owner
+"IA utilisée par CarIn" picks the provider. **Automatique** tries, in order: Claude subscription (CLI, owner
 only, when enabled), Anthropic API key, OpenAI API key, Google Gemini API key.
 
 **Open-source default: API keys only.** The Claude CLI option is off (`CLAUDE_CLI_ENABLED=false`), hidden in the
@@ -19,7 +19,7 @@ The prompt goes through stdin; no shell is involved.
 
 1. Install Claude Code and log in once: `claude`, then `/login`.
 2. In `.env.local`: `CLAUDE_CLI_ENABLED=true` (optional `CLAUDE_CLI_PATH`).
-3. Restart Ross. The card shows "Connecté" automatically (`claude --version`, no tokens used); only the
+3. Restart CarIn. The card shows "Connecté" automatically (`claude --version`, no tokens used); only the
    instance owner (first account) can use it.
 
 The binary path is a server setting on purpose: it cannot be changed from the UI, so a logged-in user can never
@@ -36,7 +36,7 @@ the card. OpenAI-compatible local servers (Ollama, vLLM) can be added, see
 ## Outlook / Microsoft 365 (OAuth)
 
 Microsoft refuses passwords for IMAP since September 2024, so Outlook, Hotmail and Microsoft 365 mailboxes connect
-with "Se connecter avec Microsoft". Ross asks for `Mail.ReadWrite` and `offline_access` to create drafts through
+with "Se connecter avec Microsoft". CarIn asks for `Mail.ReadWrite` and `offline_access` to create drafts through
 Microsoft Graph. It never sends. The refresh token is encrypted like any other secret.
 
 Each self-hosted instance registers its own app (free):
@@ -53,7 +53,7 @@ When Outlook is connected, drafts go there; otherwise to the IMAP mailbox.
 
 ## Email (IMAP: Gmail, iCloud...)
 
-Ross creates **drafts** in your mailbox (IMAP `APPEND` to the Drafts folder) and will read the inbox to
+CarIn creates **drafts** in your mailbox (IMAP `APPEND` to the Drafts folder) and will read the inbox to
 detect replies. It never sends: you review and send from your mail app.
 
 | Provider | IMAP server            | App password                                                        |
@@ -71,7 +71,7 @@ Revoke the app password from your provider at any time.
 
 Contacts > "Importer Excel / CSV". Columns are detected from the header row (French or English: Prénom, Nom,
 Email, Société, Poste, LinkedIn, Site...) and can be corrected before import. A preview shows new rows,
-duplicates (same email, same LinkedIn, or same name + company, in the file or already in Ross) and
+duplicates (same email, same LinkedIn, or same name + company, in the file or already in CarIn) and
 incomplete rows. Companies are created on the way and matched by domain, then by name; personal mailbox domains
 (gmail.com, outlook.fr...) are never used as company domains. Imported emails are marked "Fourni par toi", not
 "Vérifié". Domains already in your CRM are passed to search providers as `excludeDomains`.
@@ -84,7 +84,7 @@ Columns from different tabs are aligned by meaning ("Fiabilite" and "Fiabilité 
 A row may name only the company: it becomes a followed company to prospect. Cells such as "À identifier" or "?"
 are treated as empty.
 
-Ross keeps: company, website, decision maker, role, email and its reliability ("Publié" becomes "Trouvé",
+CarIn keeps: company, website, decision maker, role, email and its reliability ("Publié" becomes "Trouvé",
 "Probable" becomes "Supposé", never "Vérifié"), LinkedIn, city, country, sector, target (GTM, VC...), priority,
 score, what the company does, the recent signal and the approach angle. The tab name sets the **category**:
 Émergentes, Reconnues, Très connues, Tech et labs (`src/lib/outreach/tiers.ts`). The country is filled only for

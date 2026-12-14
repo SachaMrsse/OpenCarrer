@@ -84,7 +84,7 @@ export default async function SpontaneousPage({ searchParams }: { searchParams: 
       <PageHeader
         eyebrow="Candidatures spontanées"
         title="Tes entreprises cibles"
-        description="Une ligne par entreprise : le bon décideur, son mail, son LinkedIn et la date de relance. Ross prépare le brouillon, tu envoies."
+        description="Une ligne par entreprise : le bon décideur, son mail, son LinkedIn et la date de relance. CarIn prépare le brouillon, tu envoies."
         actions={<ExportLink type="all" label="Exporter (Excel)" />}
       />
 
@@ -106,7 +106,7 @@ export default async function SpontaneousPage({ searchParams }: { searchParams: 
                   tone={i}
                   points={[t.hint]}
                   status={sp.tier === t.id ? "Filtre actif" : undefined}
-                  stats={`${mine.length} entreprises · ${withMail} mails · ${sent} envoyées`}
+                  stats={`${mine.length} · ${withMail} mails · ${sent} envoyées`}
                   cta={sp.tier === t.id ? "Tout afficher" : "Filtrer"}
                 />
               );
@@ -115,31 +115,22 @@ export default async function SpontaneousPage({ searchParams }: { searchParams: 
         </section>
       )}
 
-      <div className="mb-10 grid gap-4 lg:grid-cols-3">
-        <details className="rounded-xl border border-border bg-surface p-4" open={targets.length === 0}>
-          <summary className="cursor-pointer text-sm font-medium">
-            <span className="eyebrow mr-2">01</span>Importer ma liste (Excel)
-          </summary>
-          <div className="mt-4">
-            <ImportList />
-          </div>
-        </details>
-        <details className="rounded-xl border border-border bg-surface p-4" open={targets.length > 0}>
-          <summary className="cursor-pointer text-sm font-medium">
-            <span className="eyebrow mr-2">02</span>Trouver les décideurs
-          </summary>
-          <div className="mt-4">
+      <div className="mb-6">
+        <ImportList />
+      </div>
+      <div className="mb-10 grid gap-4 lg:grid-cols-2">
+        <section className="rounded-xl border border-border bg-surface p-5 shadow-paper">
+          <p className="eyebrow">01 · Trouver les décideurs</p>
+          <div className="mt-3">
             <EnrichPanel queues={queues} hunter={Boolean(hunter)} />
           </div>
-        </details>
-        <details className="rounded-xl border border-border bg-surface p-4">
-          <summary className="cursor-pointer text-sm font-medium">
-            <span className="eyebrow mr-2">03</span>Découvrir d&apos;autres entreprises
-          </summary>
-          <div className="mt-4">
+        </section>
+        <section className="rounded-xl border border-border bg-surface p-5 shadow-paper">
+          <p className="eyebrow">02 · Découvrir d&apos;autres entreprises</p>
+          <div className="mt-3">
             <DiscoverPanel suggestions={suggestions(profile)} />
           </div>
-        </details>
+        </section>
       </div>
 
       <Tabs
@@ -189,7 +180,7 @@ export default async function SpontaneousPage({ searchParams }: { searchParams: 
           {apps.length === 0 ? (
             <EmptyState title="Aucune candidature spontanée envoyée">
               Une candidature apparaît ici dès que tu crées le brouillon d&apos;une entreprise. Passe-la en « Envoyée »
-              quand le mail est parti : Ross calcule la relance à J+7.
+              quand le mail est parti : CarIn calcule la relance à J+7.
             </EmptyState>
           ) : (
             <PipelineBoard apps={apps} />

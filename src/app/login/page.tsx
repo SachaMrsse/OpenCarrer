@@ -11,7 +11,7 @@ export default async function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center gap-2">
           <span className="size-2.5 rounded-full bg-primary" />
-          <span className="text-sm font-semibold tracking-tight">Ross</span>
+          <span className="text-sm font-semibold tracking-tight">CarIn</span>
         </div>
         <LoginForm allowSignup={allowSignup} />
         <p className="mt-8 text-xs text-muted-foreground">

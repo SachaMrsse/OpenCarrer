@@ -1,9 +1,9 @@
-// "One agent = one action". Each Ross action is routed to a dedicated
+// "One agent = one action". Each CarIn action is routed to a dedicated
 // OpenClaw agent through the gateway (model: "openclaw/<agentId>").
 // Agent definitions and skills live in /openclaw in this repo.
 
 export interface AgentAction {
-  /** Stable action id used inside Ross. */
+  /** Stable action id used inside CarIn. */
   action: string;
   /** OpenClaw agent id (must exist in the user's gateway). */
   agentId: string;

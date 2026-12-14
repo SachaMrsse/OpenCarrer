@@ -25,6 +25,33 @@ const GROUPS: { title: string; need: string; ids: IntegrationId[] }[] = [
   { title: "Agents", need: "Fait travailler tes agents OpenClaw sur des listes entières.", ids: ["openclaw"] },
 ];
 
+// What the person should do next, in plain words, for a need.
+function nextStep(
+  title: string,
+  items: { def: IntegrationDefinition; view: IntegrationView }[],
+  msReady: boolean,
+): { done: boolean; text: string } {
+  const on = items.find((x) => x.view.status === "connected");
+  if (on) {
+    const how = on.def.id === "claude-cli" ? " via ton abonnement, sans clé API" : "";
+    return { done: true, text: `${on.def.name} connecté${how}.` };
+  }
+  const refused = items.find((x) => x.view.status === "invalid_credentials");
+  if (refused?.def.id === "email")
+    return { done: false, text: "Mot de passe refusé : il faut un mot de passe d'application Google, pas le tien." };
+  if (refused) return { done: false, text: `${refused.def.name} : clé refusée, vérifie-la.` };
+  const hints: Record<string, string> = {
+    "Intelligence artificielle": "Colle une clé Anthropic, OpenAI ou Gemini.",
+    "Recherche web": "Colle ta clé Exa (exa.ai).",
+    "Emails professionnels": "Colle ta clé Hunter (hunter.io/api-keys).",
+    "Boîte mail": msReady
+      ? "Connecte Outlook en un clic, ou Gmail avec un mot de passe d'application."
+      : "Connecte Gmail avec un mot de passe d'application.",
+    Agents: "Optionnel : colle le token de ton gateway OpenClaw.",
+  };
+  return { done: false, text: hints[title] ?? "À connecter." };
+}
+
 const DOT: Record<string, string> = {
   connected: "bg-success",
   not_configured: "bg-neutral/50",
@@ -46,6 +73,7 @@ export default async function ConnectionsPage({
   const user = await requireUser();
   const { p: picked, err } = await searchParams;
   const cliVisible = claudeCliEnabled() && (await getOwnerId()) === user.id;
+  const msReady = Boolean(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET);
   const defs = INTEGRATIONS.filter((d) => !d.ownerOnly || cliVisible);
   const [views, aiPreference, ai] = await Promise.all([
     Promise.all(defs.map((d) => getIntegrationView(user.id, d))),
@@ -59,7 +87,7 @@ export default async function ConnectionsPage({
   return (
     <div className="max-w-4xl space-y-4">
       <p className="text-sm text-muted-foreground">
-        Tout est optionnel : Ross fonctionne sans aucune connexion. Tes clés sont chiffrées sur ton serveur et ne
+        Tout est optionnel : CarIn fonctionne sans aucune connexion. Tes clés sont chiffrées sur ton serveur et ne
         reviennent jamais dans le navigateur. Les coûts des fournisseurs sont à ta charge.
       </p>
       {err && (
@@ -67,6 +95,32 @@ export default async function ConnectionsPage({
           {OAUTH_ERRORS[err] ?? `Connexion Microsoft impossible : ${err}`}
         </p>
       )}
+      <Card className="p-5">
+        <p className="eyebrow">Où tu en es</p>
+        <ol className="mt-3 divide-y divide-border">
+          {GROUPS.map((g, i) => {
+            const items = g.ids.map((id) => byId.get(id)).filter((x) => x !== undefined);
+            if (items.length === 0) return null;
+            const step = nextStep(g.title, items, msReady);
+            return (
+              <li key={g.title} className="flex items-center gap-3 py-2.5 text-sm">
+                <span
+                  className={cn(
+                    "grid size-6 shrink-0 place-items-center rounded-full font-mono text-[11px]",
+                    step.done ? "bg-success text-white" : "border border-border text-muted-foreground",
+                  )}
+                >
+                  {step.done ? "✓" : i + 1}
+                </span>
+                <span className="w-44 shrink-0 font-medium">{g.title}</span>
+                <span className={cn("min-w-0 flex-1", step.done ? "text-muted-foreground" : "text-foreground")}>
+                  {step.text}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </Card>
       {GROUPS.map((g) => {
         const items = g.ids.map((id) => byId.get(id)).filter((x) => x !== undefined);
         if (items.length === 0) return null;
@@ -101,7 +155,13 @@ export default async function ConnectionsPage({
                       {def.name}
                     </span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {inUse ? "Utilisée par Ross" : view.status === "connected" ? "Connecté" : "Non connecté"}
+                      {inUse
+                        ? "Utilisée par CarIn"
+                        : view.status === "connected"
+                          ? "Connecté"
+                          : def.oauth && !msReady
+                            ? "Indisponible ici"
+                            : "Non connecté"}
                     </span>
                   </Link>
                 );
@@ -157,6 +217,7 @@ export default async function ConnectionsPage({
                   available={selected.def.available}
                   availableInPhase={selected.def.availableInPhase}
                   oauth={selected.def.oauth}
+                  oauthReady={msReady}
                   view={selected.view}
                 />
               </div>

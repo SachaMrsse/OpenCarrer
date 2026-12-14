@@ -36,7 +36,7 @@ export default async function ProfilePage() {
       <PageHeader
         eyebrow="Compte · Profil"
         title={user.name || "Profil"}
-        description="La base que Ross utilise pour chercher et écrire à ta place. Rien n'est inventé au-delà de ce que tu mets ici et dans ton CV."
+        description="La base que CarIn utilise pour chercher et écrire à ta place. Rien n'est inventé au-delà de ce que tu mets ici et dans ton CV."
       />
       <section id="cv" className="mb-2 grid max-w-4xl gap-x-10 gap-y-4 py-2 md:grid-cols-[200px_1fr]">
         <div>

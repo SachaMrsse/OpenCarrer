@@ -58,7 +58,7 @@ async function applicationRows(userId: string) {
 /** Builds an .xlsx export. Column names match what the importer recognizes, so files round-trip. */
 export async function buildExport(userId: string, type: ExportType): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Ross";
+  wb.creator = "CarIn";
   if (type === "applications" || type === "all") {
     addSheet(
       wb,

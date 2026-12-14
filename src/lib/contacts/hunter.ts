@@ -105,7 +105,7 @@ export function verifyAddress(apiKey: string, email: string) {
 }
 
 /**
- * Maps a Hunter result to Ross email statuses. Only a "valid" verification
+ * Maps a Hunter result to CarIn email statuses. Only a "valid" verification
  * makes an address "verified"; an inferred (pattern-based) address stays "guessed".
  */
 export function emailStatusFromHunter(e: Pick<HunterEmail, "provenance" | "verification">) {
