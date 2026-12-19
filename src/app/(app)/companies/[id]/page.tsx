@@ -7,6 +7,7 @@ import { StatusSelect } from "@/components/applications/status-select";
 import { ContactRowActions } from "@/components/companies/contact-row-actions";
 import { DraftEditor } from "@/components/companies/draft-editor";
 import { FollowButton } from "@/components/companies/follow-button";
+import { IntelBrief } from "@/components/companies/intel-brief";
 import { EmailStatus } from "@/components/crm/email-status";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label } from "@/components/ui/input";
@@ -23,10 +24,18 @@ import {
 } from "../actions";
 
 function Block({ title, hint, children }: { title: string; hint?: React.ReactNode; children: React.ReactNode }) {
+  const [n, ...rest] = title.split(". ");
   return (
-    <section className="border-t border-border py-8">
+    <section className="rule-dots-top py-8">
       <div className="mb-4">
-        <h2 className="text-sm font-medium">{title}</h2>
+        <h2 className="flex items-center gap-2.5 text-base font-semibold tracking-tight">
+          {rest.length > 0 && (
+            <span className="inline-flex size-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground tabular-nums">
+              {n}
+            </span>
+          )}
+          {rest.length > 0 ? rest.join(". ") : title}
+        </h2>
         {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
       </div>
       {children}
@@ -55,7 +64,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
       </Link>
       <div className="mt-3 mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">{company.name}</h1>
+          <h1 className="font-display text-4xl">{company.name}</h1>
           <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
             {company.domain && (
               <a
@@ -68,13 +77,12 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
               </a>
             )}
             {company.location && <span>{company.location}</span>}
-            {company.source && <span>Source : {company.source}</span>}
           </p>
         </div>
         <FollowButton id={company.id} following={company.isFavorite} withLabel />
       </div>
       {!company.domain && (
-        <div className="mb-6 rounded-lg border border-warning/40 bg-warning/5 p-4">
+        <div className="mb-6 rounded-2xl bg-warning/5 p-4 ring-1 ring-warning/30">
           <p className="mb-3 text-sm">Ajoute le site web : l&apos;analyse et la recherche de contacts en ont besoin.</p>
           <ActionForm
             action={setWebsiteAction}
@@ -87,12 +95,11 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
         </div>
       )}
 
-      <Block
-        title="1. Pourquoi eux"
-        hint="CarIn lit leur site (Exa) pour trouver une vraie raison de les contacter. Environ 1 requête Exa."
-      >
+      <Block title="1. Pourquoi eux" hint="Robin lit leur site pour trouver une vraie raison de leur écrire.">
         {company.intel ? (
-          <p className="mb-4 whitespace-pre-wrap text-sm leading-relaxed">{company.intel}</p>
+          <div className="mb-4">
+            <IntelBrief intel={company.intel} />
+          </div>
         ) : company.description ? (
           <p className="mb-4 text-sm leading-relaxed text-muted-foreground">{company.description}</p>
         ) : null}
@@ -106,12 +113,12 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
 
       <Block
         title="2. Qui contacter"
-        hint="Talent Acquisition et RH d'abord, puis fondateurs et dirigeants. Hunter, puis LinkedIn via Exa. 1 à 3 crédits."
+        hint="Les recruteurs et les associés de l'entreprise, retrouvés sur LinkedIn. L'email vient du format de l'entreprise, ou de Hunter si elle est en Cœur."
       >
         {company.emailPattern && company.domain && (
           <p className="mb-3 text-xs text-muted-foreground">
             Format des adresses :{" "}
-            <span className="font-mono text-foreground">
+            <span className="text-foreground">
               {readablePattern(company.emailPattern)}@{company.domain}
             </span>
             . Appliqué aux personnes sans adresse (marquées « supposée »).
@@ -120,8 +127,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
         <ActionForm
           action={findContactsAction}
           hidden={hidden}
-          submit="Trouver les contacts RH avec Hunter"
-          pendingLabel="Recherche Hunter…"
+          submit="Trouver les bonnes personnes"
+          pendingLabel="Recherche en cours…"
           className="mb-4"
         />
         {contacts.length > 0 && (

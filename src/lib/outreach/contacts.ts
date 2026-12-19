@@ -1,108 +1,225 @@
 import "server-only";
 import { fillFromPatterns } from "@/lib/data/email-patterns";
 import { and, eq, sql } from "drizzle-orm";
-import {
-  domainSearch,
-  emailFinder,
-  emailStatusFromHunter,
-  emailStatusFromVerifier,
-  verifyAddress,
-} from "@/lib/contacts/hunter";
+import { emailFinder, hunterAccount, emailStatusFromVerifier, verifyAddress } from "@/lib/contacts/hunter";
 import { exaProvider } from "@/lib/search/providers/exa";
 import { getIntegration } from "@/lib/integrations/registry";
+import { nameParts, patternFromText } from "./email-pattern";
+import { countryEnglish, livesElsewhere } from "@/lib/geo/places";
 import { parsePersonHit } from "./linkedin";
-import { roleRank } from "./targets";
+import { pickDecisionMaker, roleRank } from "./targets";
+import { hunterCredits, matchesTargets, peopleQuery, planEmailLookup } from "./lookup-plan";
+import { getPeopleTargets } from "@/lib/data/settings";
 import { getCompany, setCompanyWebsite } from "@/lib/data/companies";
 import { siteMatches } from "./site-match";
+import { sameName } from "./names";
+import { normalizeDomain } from "@/lib/import/mapping";
 import { db, schema } from "@/lib/db";
 import { requireCredential, resolveCredential } from "@/lib/integrations/credentials";
 
-const { contacts } = schema;
-
-/** Decision-makers for a spontaneous application: people team, founders and executives, in one search. */
-export const DECISION_DEPARTMENTS = "hr,executive,management";
-/** Enough to pick a decision-maker; more addresses cost more on per-address plans. */
-export const CONTACTS_PER_SEARCH = 5;
+const { contacts, companies } = schema;
 
 /**
- * Finds the people to write to with a single Hunter search: HR, founders and executives together.
- * Without a website, Hunter searches by company name and the site it finds is kept when it matches.
- * Known addresses are skipped, never duplicated.
+ * Free email format, from the web: one Exa search for public pages showing real addresses on
+ * the company's domain (team pages, press releases, PDFs). Tried once per company.
+ */
+export async function learnFormatFromWeb(userId: string, exaKey: string, companyId: string) {
+  const company = await getCompany(userId, companyId);
+  if (!company?.domain || company.emailPattern || company.tags.includes("web-format-tried")) return 0;
+  await db
+    .update(companies)
+    .set({ tags: sql`array_append(${companies.tags}, 'web-format-tried')` })
+    .where(eq(companies.id, companyId));
+  const hits = await exaProvider
+    .search(exaKey, { query: `"@${company.domain}" email ${company.name}`, numResults: 10, textChars: 4000 })
+    .catch(() => []);
+  const text = hits.map((h) => `${h.title}\n${h.text ?? ""}`).join("\n");
+  const found = patternFromText(text, company.domain);
+  return found ? fillFromPatterns(userId, { companyId, hint: found.pattern }) : 0;
+}
+
+/** LinkedIn profiles kept per company: enough to choose who to write to. */
+const PEOPLE_PER_COMPANY = 3;
+
+/** Hunter credits left this month, from Hunter's own counter (that call is free). Null when unknown. */
+async function hunterLeft(apiKey: string): Promise<number | null> {
+  try {
+    return hunterCredits(await hunterAccount(apiKey)).left;
+  } catch {
+    return null;
+  }
+}
+
+const budgetCache = new Map<string, { at: number; value: ReturnType<typeof hunterCredits> | null }>();
+
+/** This month's Hunter credits for the page header (cached 5 minutes; Hunter's /account is free). */
+export async function hunterBudget(userId: string) {
+  const hunter = await resolveCredential(userId, getIntegration("hunter")!);
+  if (!hunter.secret) return null;
+  const hit = budgetCache.get(userId);
+  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.value;
+  const value = await hunterAccount(hunter.secret)
+    .then(hunterCredits)
+    .catch(() => null);
+  budgetCache.set(userId, { at: Date.now(), value });
+  return value;
+}
+
+/**
+ * Finds the people to write to at one company, cheapest first:
+ * 1. Exa finds the company's site when missing (1 search), then the right people on LinkedIn
+ *    (1 search): talent acquisition and HR, and/or partners and founders (Paramètres).
+ * 2. Their emails come from the company's address format when it is known (free).
+ * 3. Otherwise, only for a "Cœur" company and while Hunter credits are left this month,
+ *    Hunter's Email Finder looks up the best person (1 credit, only when found). That address
+ *    teaches the format, and every colleague gets theirs for free.
+ * Known people are never duplicated. Nothing is retried automatically.
  */
 export async function findCompanyContacts(userId: string, companyId: string) {
-  const company = await getCompany(userId, companyId);
+  let company = await getCompany(userId, companyId);
   if (!company) throw new Error("Entreprise introuvable.");
-  const { secret } = await requireCredential(userId, "hunter");
+  const [exa, hunter, targets] = await Promise.all([
+    resolveCredential(userId, getIntegration("exa")!),
+    resolveCredential(userId, getIntegration("hunter")!),
+    getPeopleTargets(userId),
+  ]);
+  if (!exa.secret && !hunter.secret) throw new Error("Connecte Exa (et Hunter) dans Key & Connect.");
 
-  const r = await domainSearch(
-    secret!,
-    { domain: company.domain, company: company.name },
-    { department: DECISION_DEPARTMENTS, limit: CONTACTS_PER_SEARCH },
-  );
-  // Hunter charges only searches that return something.
-  const creditsUsed = r.emails.length > 0 ? 1 : 0;
+  const notes: string[] = [];
+  let exaSearches = 0;
+  let creditsUsed = 0;
   let domainFound: string | null = null;
-  let mismatch: string | null = null;
-  let emails = r.emails;
-  if (!company.domain) {
-    if (r.domain && siteMatches(company.name, r.domain)) {
-      try {
-        await setCompanyWebsite(userId, companyId, r.domain);
-        domainFound = r.domain;
-      } catch {
-        // The site belongs to another followed company (a duplicate line): keep the people anyway.
-      }
-    } else if (emails.length > 0) {
-      // Hunter matched the name to another company: its people are not the ones to write to.
-      mismatch = r.domain ?? r.organization ?? "?";
-      emails = [];
+
+  // 1a. The site: Hunter and the address format both need the domain.
+  if (!company.domain && exa.secret) {
+    exaSearches++;
+    const domain = await findCompanySite(exa.secret, company.name, company.location);
+    if (domain) {
+      await setCompanyWebsite(userId, companyId, domain).then(
+        async () => {
+          domainFound = domain;
+          company = (await getCompany(userId, companyId))!;
+        },
+        () => notes.push(`Le site ${domain} appartient déjà à une autre entreprise de ta liste.`),
+      );
+    } else notes.push("Site introuvable avec certitude : ajoute-le à la main.");
+  }
+
+  // 1b. The people, on LinkedIn.
+  const known = await db
+    .select({ linkedinUrl: contacts.linkedinUrl, fullName: contacts.fullName })
+    .from(contacts)
+    .where(and(eq(contacts.userId, userId), eq(contacts.companyId, companyId)));
+  let created = 0;
+  if (exa.secret) {
+    exaSearches++;
+    // The country in the query and in the check: a namesake abroad is not the right company.
+    const where = countryEnglish(company.country);
+    const hits = await exaProvider.search(exa.secret, {
+      query: `${peopleQuery(company.name, targets)}${where ? ` ${where}` : ""}`,
+      category: "people",
+      numResults: 10,
+      textChars: 300,
+    });
+    const seen = new Set(known.map((c) => c.linkedinUrl).filter(Boolean));
+    const fresh = hits
+      .filter((h) => !livesElsewhere(`${h.title} ${(h.text ?? "").slice(0, 400)}`, company!.country))
+      .map((h) => parsePersonHit(h, company!.name))
+      .filter(
+        (p): p is NonNullable<typeof p> => p !== null && matchesTargets(p.headline, roleRank(p.headline), targets),
+      )
+      .filter((p) => !seen.has(p.linkedinUrl) && !known.some((k) => sameName(k.fullName, p.fullName)))
+      .sort((a, b) => roleRank(a.headline) - roleRank(b.headline))
+      .slice(0, PEOPLE_PER_COMPANY);
+    for (const p of fresh) {
+      const inserted = await db
+        .insert(contacts)
+        .values({
+          userId,
+          companyId,
+          fullName: p.fullName,
+          title: p.headline,
+          department: roleRank(p.headline) <= 2 ? "hr" : "executive",
+          linkedinUrl: p.linkedinUrl,
+          sources: [{ uri: p.linkedinUrl, seen: new Date().toISOString().slice(0, 10) }],
+          source: "exa",
+        })
+        .onConflictDoNothing()
+        .returning({ id: contacts.id });
+      created += inserted.length;
+    }
+    if (fresh.length === 0) notes.push("Personne de pertinent trouvé sur LinkedIn.");
+  }
+
+  // 2. Free addresses from the format, when one is known; otherwise learned from the web (1 search).
+  let fromPattern = await fillFromPatterns(userId, { companyId });
+  if (!fromPattern && exa.secret) {
+    const [{ n }] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(contacts)
+      .where(and(eq(contacts.companyId, companyId), sql`coalesce(${contacts.email}, '') = ''`));
+    if (n > 0) {
+      const before = (await getCompany(userId, companyId))?.tags.includes("web-format-tried");
+      fromPattern = await learnFormatFromWeb(userId, exa.secret, companyId);
+      if (!before) exaSearches++;
     }
   }
 
-  let created = 0;
-  for (const e of emails) {
-    const name = [e.first_name, e.last_name].filter(Boolean).join(" ") || e.value.split("@")[0];
-    const inserted = await db
-      .insert(contacts)
-      .values({
-        userId,
-        companyId,
-        fullName: name,
-        title: e.position,
-        email: e.value.toLowerCase(),
-        emailStatus: emailStatusFromHunter(e),
-        confidence: e.confidence,
-        department: e.department,
-        linkedinUrl: e.linkedin,
-        sources: e.sources.slice(0, 3).map((s) => ({ uri: s.uri, seen: s.extracted_on })),
-        source: "hunter",
-        verifiedAt: e.verification?.status === "valid" && e.verification.date ? new Date(e.verification.date) : null,
-      })
-      .onConflictDoNothing()
-      .returning({ id: contacts.id });
-    created += inserted.length;
+  // 3. Hunter, for core companies only, on the best person still without an address.
+  const people = await db
+    .select()
+    .from(contacts)
+    .where(and(eq(contacts.userId, userId), eq(contacts.companyId, companyId)));
+  const hasUsable = people.some((p) => p.email && p.emailStatus !== "invalid");
+  const best = pickDecisionMaker(people.filter((p) => !p.email && nameParts(p.fullName)));
+  if (best && !hasUsable) {
+    const fresh = (await getCompany(userId, companyId))!;
+    const plan = planEmailLookup({
+      hasPattern: Boolean(fresh.emailPattern),
+      hasDomain: Boolean(fresh.domain),
+      isCore: fresh.isCore,
+      hunterConnected: Boolean(hunter.secret),
+      hunterLeft: hunter.secret ? await hunterLeft(hunter.secret) : null,
+    });
+    if (plan.step === "hunter") {
+      const parts = nameParts(best.fullName)!;
+      const r = await emailFinder(hunter.secret!, {
+        domain: fresh.domain!,
+        firstName: parts.first,
+        lastName: parts.last,
+      });
+      if (r.email) {
+        creditsUsed++;
+        budgetCache.delete(userId);
+        await db
+          .update(contacts)
+          .set({
+            email: r.email.toLowerCase(),
+            confidence: r.score,
+            emailStatus: r.verification?.status === "valid" ? "verified" : (r.score ?? 0) >= 80 ? "found" : "guessed",
+            source: `${best.source ?? "exa"}+hunter`,
+          })
+          .where(eq(contacts.id, best.id))
+          .catch(() => notes.push("Adresse trouvée par Hunter, mais un autre contact l'a déjà."));
+        // The address just found teaches the format: colleagues get theirs for free.
+        fromPattern += await fillFromPatterns(userId, { companyId });
+      } else notes.push("Hunter n'a pas trouvé l'adresse (aucun crédit dépensé).");
+    } else if (plan.step === "wait") notes.push(`Email en attente : ${plan.reason.toLowerCase()}.`);
   }
 
-  // The goal is talent acquisition or HR. If Hunter gave none with an email, look for their
-  // LinkedIn profile with Exa, then ask Hunter for that one person's address.
-  const people = mismatch
-    ? null
-    : // A failed Exa search (quota, key) must not lose what Hunter already found and charged.
-      await findPeopleTeam(userId, companyId, company.name, company.domain ?? domainFound, secret!).catch(() => null);
-  // Colleagues found without an address get the company's format (free, marked as guessed).
-  const fromPattern = mismatch ? 0 : await fillFromPatterns(userId, { companyId, hint: r.pattern });
   return {
     fromPattern,
-    found: emails.length + (people?.created ?? 0),
-    created: created + (people?.created ?? 0),
-    known: emails.length - created,
-    creditsUsed: creditsUsed + (people?.finderCredits ?? 0),
-    exaSearches: people?.exaSearches ?? 0,
-    linkedinFound: people?.created ?? 0,
-    pattern: r.pattern,
+    found: created,
+    created,
+    known: known.length,
+    creditsUsed,
+    exaSearches,
+    linkedinFound: created,
+    pattern: (await getCompany(userId, companyId))?.emailPattern ?? null,
     domainFound,
-    /** Domain Hunter picked for the name when it did not match this company (people not saved). */
-    mismatch,
+    notes,
+    /** Kept for callers written for the old Hunter-first search: Exa never confuses the company. */
+    mismatch: null as string | null,
   };
 }
 
@@ -130,7 +247,7 @@ export async function verifyContactEmail(userId: string, contactId: string) {
 export async function addManualContact(
   userId: string,
   companyId: string | null,
-  v: { fullName: string; title?: string; email?: string; linkedinUrl?: string },
+  v: { fullName: string; title?: string; email?: string; linkedinUrl?: string; phone?: string; phoneKind?: string },
 ) {
   const inserted = await db
     .insert(contacts)
@@ -142,6 +259,8 @@ export async function addManualContact(
       email: v.email?.toLowerCase() || null,
       emailStatus: v.email ? "provided" : "unknown",
       linkedinUrl: v.linkedinUrl || null,
+      phone: v.phone || null,
+      phoneKind: v.phoneKind === "whatsapp" ? "whatsapp" : "mobile",
       source: "manuel",
     })
     .onConflictDoNothing()
@@ -155,77 +274,183 @@ export async function deleteContact(userId: string, id: string) {
   await db.delete(contacts).where(and(eq(contacts.userId, userId), eq(contacts.id, id)));
 }
 
-/** At most this many LinkedIn profiles get an email lookup per company (1 Hunter credit each, if found). */
-const PEOPLE_LOOKUPS = 2;
+export interface ContactEdit {
+  fullName: string;
+  title: string;
+  email: string;
+  phone: string;
+  phoneKind: "mobile" | "whatsapp";
+  linkedinUrl: string;
+  notes: string;
+}
 
-async function findPeopleTeam(
-  userId: string,
-  companyId: string,
-  name: string,
-  domain: string | null,
-  hunterKey: string,
-) {
-  const known = await db
-    .select({
-      title: contacts.title,
-      email: contacts.email,
-      emailStatus: contacts.emailStatus,
-      linkedinUrl: contacts.linkedinUrl,
-    })
+/** Saves what the user typed. A changed address becomes "provided": the user vouches for it. */
+export async function updateContact(userId: string, id: string, v: ContactEdit) {
+  const [c] = await db
+    .select({ email: contacts.email, emailStatus: contacts.emailStatus, companyId: contacts.companyId })
     .from(contacts)
-    .where(and(eq(contacts.userId, userId), eq(contacts.companyId, companyId)));
-  const hasHr = known.some((c) => c.email && c.emailStatus !== "invalid" && roleRank(c.title) <= 2);
-  if (hasHr) return null;
-  const exa = await resolveCredential(userId, getIntegration("exa")!);
-  if (!exa.secret) return null;
-
-  const hits = await exaProvider.search(exa.secret, {
-    query: `${name} talent acquisition OR recruteur OR DRH OR head of people`,
-    category: "people",
-    numResults: 8,
-    textChars: 300,
-  });
-  const seen = new Set(known.map((c) => c.linkedinUrl).filter(Boolean));
-  const profiles = hits
-    .map((h) => parsePersonHit(h, name))
-    .filter((p) => p !== null && !seen.has(p.linkedinUrl) && roleRank(p.headline) <= 2)
-    .sort((a, b) => roleRank(a!.headline) - roleRank(b!.headline))
-    .slice(0, PEOPLE_LOOKUPS);
-
-  let created = 0;
-  let finderCredits = 0;
-  for (const p of profiles) {
-    if (!p) continue;
-    const found = domain
-      ? await emailFinder(hunterKey, { domain, firstName: p.firstName, lastName: p.lastName }).catch(() => null)
-      : null;
-    if (found?.email) finderCredits++;
-    const status = !found?.email
-      ? "unknown"
-      : found.verification?.status === "valid"
-        ? "verified"
-        : (found.score ?? 0) >= 80
-          ? "found"
-          : "guessed";
-    const inserted = await db
-      .insert(contacts)
-      .values({
-        userId,
-        companyId,
-        fullName: p.fullName,
-        title: p.headline,
-        email: found?.email?.toLowerCase() ?? null,
-        emailStatus: status,
-        confidence: found?.score ?? null,
-        department: "hr",
-        linkedinUrl: p.linkedinUrl,
-        sources: [{ uri: p.linkedinUrl, seen: new Date().toISOString().slice(0, 10) }],
-        source: found?.email ? "exa+hunter" : "exa",
-        verifiedAt: status === "verified" ? new Date() : null,
+    .where(and(eq(contacts.userId, userId), eq(contacts.id, id)));
+  if (!c) throw new Error("Contact introuvable.");
+  const email = v.email.trim().toLowerCase() || null;
+  const changed = email !== (c.email?.toLowerCase() ?? null);
+  try {
+    await db
+      .update(contacts)
+      .set({
+        fullName: v.fullName,
+        title: v.title || null,
+        email,
+        emailStatus: !email ? "unknown" : changed ? "provided" : c.emailStatus,
+        phone: v.phone || null,
+        phoneKind: v.phoneKind,
+        linkedinUrl: v.linkedinUrl || null,
+        notes: v.notes || null,
       })
-      .onConflictDoNothing()
-      .returning({ id: contacts.id });
-    created += inserted.length;
+      .where(and(eq(contacts.userId, userId), eq(contacts.id, id)));
+  } catch (err) {
+    if (String(err).includes("contacts_user_email_idx")) throw new Error("Un autre contact a déjà cette adresse.");
+    throw err;
   }
-  return { created, finderCredits, exaSearches: 1 };
+  return { companyId: c.companyId };
+}
+
+/**
+ * Completes one person: their LinkedIn profile with Exa (1 search) when missing, then their
+ * address with Hunter's Email Finder (1 credit, only when found) when missing and the site is known.
+ */
+/**
+ * Finds a company's official site with one Exa search. Returns the domain, or null when no
+ * result is clearly that company (a wrong domain would make Hunter spend a credit for nothing).
+ */
+export async function findCompanySite(exaKey: string, name: string, location?: string | null) {
+  const hits = await exaProvider.search(exaKey, {
+    query: `${name}${location ? ` ${location}` : ""} official website`,
+    category: "company",
+    numResults: 3,
+  });
+  return hits.map((h) => normalizeDomain(h.url)).find((d) => d && siteMatches(name, d)) ?? null;
+}
+
+/**
+ * Completes one contact, Exa first, then Hunter:
+ * 1. Exa finds the company's website if missing (Hunter needs the domain),
+ * 2. Exa finds the person's LinkedIn,
+ * 3. Hunter finds the email on that domain (1 credit, only when an address is found).
+ */
+export async function searchContact(userId: string, id: string, opts: { hunterCoreOnly?: boolean } = {}) {
+  const [c] = await db
+    .select()
+    .from(contacts)
+    .where(and(eq(contacts.userId, userId), eq(contacts.id, id)));
+  if (!c) throw new Error("Contact introuvable.");
+  let company = c.companyId ? await getCompany(userId, c.companyId) : null;
+  const [exa, hunter] = await Promise.all([
+    resolveCredential(userId, getIntegration("exa")!),
+    resolveCredential(userId, getIntegration("hunter")!),
+  ]);
+  if (!exa.secret && !hunter.secret) throw new Error("Connecte Exa ou Hunter dans Key & Connect.");
+
+  const found: string[] = [];
+  const missing: string[] = [];
+  const patch: Partial<typeof contacts.$inferInsert> = {};
+  const needsEmail = !c.email || c.emailStatus === "invalid";
+
+  // 1. Exa: the company's site, so Hunter can search its domain.
+  if (needsEmail && company && !company.domain && exa.secret) {
+    const domain = await findCompanySite(exa.secret, company.name, company.location);
+    if (domain) {
+      await setCompanyWebsite(userId, company.id, domain).then(
+        async () => {
+          found.push(`site ${domain}`);
+          company = await getCompany(userId, company!.id);
+        },
+        (err: Error) => missing.push(err.message),
+      );
+    } else missing.push(`site de ${company.name} introuvable avec certitude`);
+  }
+
+  // 2. Exa: the person's LinkedIn profile. With the company first; then the name alone, kept
+  // only when the name matches exactly (the company may be written differently on LinkedIn).
+  if (!c.linkedinUrl && exa.secret) {
+    const tries = [
+      `${c.fullName}${company ? ` ${company.name}` : ""}${c.title ? ` ${c.title}` : ""}`,
+      `${c.fullName}${company ? ` ${company.name}` : ""}`,
+    ];
+    for (const [i, query] of tries.entries()) {
+      const hits = await exaProvider
+        .search(exa.secret, { query, category: "people", numResults: 8, textChars: 400 })
+        .catch(() => []);
+      const pick = (strict: boolean) =>
+        hits
+          .map((h) => parsePersonHit(h, company?.name ?? "", strict))
+          .find((p) => p && sameName(c.fullName, p.fullName));
+      const hit = pick(true) ?? (i === tries.length - 1 ? pick(false) : undefined);
+      if (hit) {
+        patch.linkedinUrl = hit.linkedinUrl;
+        if (!c.title && hit.headline) patch.title = hit.headline;
+        found.push("LinkedIn");
+        break;
+      }
+    }
+  }
+
+  // 3. The company's email format (free): learned from a colleague's real address, or from the web.
+  if (needsEmail && company?.domain && !c.email) {
+    const n = await fillFromPatterns(userId, { companyId: company.id });
+    if (!n && exa.secret) await learnFormatFromWeb(userId, exa.secret, company.id);
+    const [after] = await db.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, c.id));
+    if (after?.email) found.push("email (format de l'entreprise)");
+  }
+  const stillNeedsEmail = needsEmail && !found.some((f) => f.startsWith("email"));
+
+  // 4. Hunter, last: one credit for this one person.
+  // In a bulk search, Hunter credits are kept for the Cœur companies.
+  const hunterAllowed = !opts.hunterCoreOnly || Boolean(company?.isCore);
+  if (stillNeedsEmail && hunter.secret && company?.domain && hunterAllowed) {
+    const parts = nameParts(c.fullName);
+    if (parts) {
+      const r = await emailFinder(hunter.secret, {
+        domain: company.domain,
+        firstName: parts.first,
+        lastName: parts.last,
+      }).catch((err: Error) => {
+        missing.push(`Hunter : ${err.message}`);
+        return null;
+      });
+      if (r?.email) {
+        patch.email = r.email.toLowerCase();
+        patch.confidence = r.score;
+        patch.emailStatus =
+          r.verification?.status === "valid" ? "verified" : (r.score ?? 0) >= 80 ? "found" : "guessed";
+        patch.source = c.source ? `${c.source}+hunter` : "hunter";
+        if (!c.title && !patch.title && r.position) patch.title = r.position;
+        found.push("email");
+      }
+    }
+  }
+
+  if (Object.keys(patch).length > 0)
+    await db
+      .update(contacts)
+      .set(patch)
+      .where(eq(contacts.id, c.id))
+      .catch(() => {
+        throw new Error("Adresse trouvée, mais un autre contact l'a déjà.");
+      });
+  // A real address from Hunter teaches the format to the colleagues.
+  if (patch.email && company) await fillFromPatterns(userId, { companyId: company.id });
+
+  const gotEmail = found.some((f) => f.startsWith("email"));
+  if (needsEmail && !gotEmail)
+    missing.push(
+      !company?.domain
+        ? "email : ajoute le site de l'entreprise"
+        : !hunter.secret
+          ? "email : aucun format connu chez eux, connecte Hunter"
+          : !hunterAllowed
+            ? "email : aucun format connu (Hunter réservé aux Cœur)"
+            : "email introuvable (ni format connu, ni Hunter)",
+    );
+  if (!c.linkedinUrl && !patch.linkedinUrl) missing.push("LinkedIn introuvable");
+  return { found, missing, companyId: c.companyId };
 }

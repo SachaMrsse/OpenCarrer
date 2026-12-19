@@ -64,37 +64,6 @@ export interface HunterEmail {
   verification: { date: string | null; status: string | null } | null;
 }
 
-export interface DomainSearchResult {
-  /** Domain Hunter resolved (null when a company name matched nothing). */
-  domain?: string | null;
-  organization: string | null;
-  pattern: string | null;
-  emails: HunterEmail[];
-}
-
-/** Departments worth contacting for an application, most relevant first. */
-export const OUTREACH_DEPARTMENTS = ["hr", "executive", "management"] as const;
-
-/**
- * Search by domain or, when the site is unknown, by company name (Hunter then finds the domain).
- * Hunter only charges searches that return at least one address, and on some plans per address
- * shown: keep `limit` small.
- */
-export function domainSearch(
-  apiKey: string,
-  target: { domain?: string | null; company?: string | null },
-  opts: { department?: string; seniority?: string; limit?: number } = {},
-) {
-  return call<DomainSearchResult>(apiKey, "domain-search", {
-    domain: target.domain ?? undefined,
-    company: target.domain ? undefined : (target.company ?? undefined),
-    type: "personal",
-    department: opts.department,
-    seniority: opts.seniority,
-    limit: opts.limit ?? 10,
-  });
-}
-
 export interface VerifierResult {
   status: "valid" | "invalid" | "accept_all" | "webmail" | "disposable" | "unknown";
   score: number;
@@ -105,7 +74,7 @@ export function verifyAddress(apiKey: string, email: string) {
 }
 
 /**
- * Maps a Hunter result to CarIn email statuses. Only a "valid" verification
+ * Maps a Hunter result to Robin email statuses. Only a "valid" verification
  * makes an address "verified"; an inferred (pattern-based) address stays "guessed".
  */
 export function emailStatusFromHunter(e: Pick<HunterEmail, "provenance" | "verification">) {

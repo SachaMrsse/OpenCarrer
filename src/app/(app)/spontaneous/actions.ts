@@ -1,72 +1,108 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
+import { anyOf, pickPlace, profilePlaces } from "@/lib/geo/places";
+import { upsertCompany } from "@/lib/data/companies";
 import { listResumes, pickResume } from "@/lib/data/resumes";
 import { db, schema } from "@/lib/db";
 import { composeOutreach } from "@/lib/outreach/compose";
 import { verifyContactEmail } from "@/lib/outreach/contacts";
 import { saveDraftToMailbox, sendOutreachDraft, updateDraft } from "@/lib/outreach/email";
-import { TIERS } from "@/lib/outreach/tiers";
 import { requireUser } from "@/lib/auth/session";
-import { enrichCompanies } from "@/lib/outreach/enrich";
 import { discoverCompanies, type CompanyHit } from "@/lib/outreach/discover";
+import { hiringCompanies } from "@/lib/outreach/job-finder";
+import {
+  BATCH_MAX,
+  dismissBatch,
+  isLive,
+  latestBatch,
+  runBatch,
+  startBatch,
+  stopBatch,
+  type BatchKind,
+} from "@/lib/outreach/batch";
 
-export type DiscoverState = { ok: boolean; message: string; hits: CompanyHit[] } | null;
+export type DiscoverState = { ok: boolean; message: string; hits: CompanyHit[]; query?: string } | null;
 
+const SIZES: Record<string, string> = {
+  startup: "early-stage startups",
+  scaleup: "fast-growing scale-ups",
+  large: "large established companies",
+};
+
+/**
+ * Tour 1. Every filter is checked against the profile: a sector, place or role that the profile
+ * does not list is refused. An empty filter means "any of mine", picked at random (Scoop).
+ */
 export async function discoverAction(_prev: DiscoverState, form: FormData): Promise<DiscoverState> {
   const user = await requireUser();
-  const query = String(form.get("query") ?? "")
-    .trim()
-    .slice(0, 300);
+  const [p] = await db
+    .select({
+      sectors: schema.profiles.targetSectors,
+      roles: schema.profiles.targetRoles,
+      places: schema.profiles.targetLocations,
+      type: schema.profiles.searchType,
+    })
+    .from(schema.profiles)
+    .where(eq(schema.profiles.userId, user.id));
+  if (!p) return { ok: false, message: "Complète ton profil (secteurs, postes, lieux) d'abord.", hits: [] };
+  const get = (k: string) => String(form.get(k) ?? "").trim();
+  const pick = (k: string, allowed: string[]) => {
+    const v = get(k);
+    if (!v) return { v: anyOf(allowed), ok: true };
+    return { v, ok: allowed.includes(v) };
+  };
+  const sector = pick("sector", p.sectors);
+  const role = pick("role", p.roles);
+  const placeValue = get("place");
+  const place = placeValue ? pickPlace(p.places, placeValue) : anyOf(profilePlaces(p.places));
+  if (!sector.ok || !role.ok || (placeValue && !place))
+    return { ok: false, message: "Ce filtre n'est pas dans ton profil. Ajoute-le d'abord dans Profil.", hits: [] };
+  const kind = p.type === "alternance" ? "apprentices" : p.type === "stage" || !p.type ? "interns" : "junior profiles";
+  const keywords = get("keywords").slice(0, 120);
+  const query = [
+    SIZES[get("size")] ?? "companies",
+    sector.v ? `in ${sector.v}` : "",
+    keywords,
+    `that could hire ${kind}${role.v ? ` in ${role.v}` : ""}`,
+    place ? `based in ${place.en}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s+/g, " ");
   const n = Math.min(25, Math.max(5, Number(form.get("n")) || 10));
-  if (!query) return { ok: false, message: "Décris les entreprises que tu cherches.", hits: [] };
+  const hiring = get("source") === "hiring";
+  // Job boards: the role and the place matter, the sector is read by the AI from the posts.
+  const jobQuery = [
+    p.type === "alternance" ? "apprenticeship" : p.type === "stage" || !p.type ? "internship" : "junior",
+    role.v,
+    sector.v,
+    keywords,
+    place ? `in ${place.en}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   try {
-    const hits = await discoverCompanies(user.id, query, n);
+    const found = hiring ? await hiringCompanies(user.id, jobQuery, n) : await discoverCompanies(user.id, query, n);
+    const hits = found.map((h) => ({
+      ...h,
+      ...(place?.country && { country: place.country }),
+      ...(sector.v && { sector: sector.v }),
+    }));
+    const label = [sector.v, role.v, place?.label.replace("Tout le pays : ", "")].filter(Boolean).join(" · ");
     return {
       ok: true,
+      query: label,
       message: hits.length
-        ? `${hits.length} entreprises que tu ne connais pas encore.`
-        : "Rien de nouveau : essaie une autre formulation.",
+        ? `${hits.length} entreprise${hits.length > 1 ? "s" : ""} que tu n'as pas encore${hiring ? ", qui recrutent en ce moment" : ""}.`
+        : "Rien de nouveau avec ces filtres : relance (Robin change de combinaison) ou ajoute un mot-clé.",
       hits,
     };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "Erreur.", hits: [] };
-  }
-}
-
-export type EnrichState = { ok: boolean; message: string; notes: string[] } | null;
-
-export async function enrichAction(_prev: EnrichState, form: FormData): Promise<EnrichState> {
-  const user = await requireUser();
-  const n = Math.min(25, Math.max(1, Number(form.get("n")) || 10));
-  const tier = TIERS.find((t) => t.id === form.get("tier"))?.id;
-  try {
-    const r = await enrichCompanies(user.id, n, tier);
-    revalidatePath("/spontaneous");
-    revalidatePath("/contacts");
-    revalidatePath("/companies");
-    if (r.processed === 0)
-      return {
-        ok: true,
-        message: "Rien à compléter dans cette sélection : tout est déjà trouvé ou déjà tenté.",
-        notes: r.notes,
-      };
-    const cost = [
-      r.hunterCredits > 0 &&
-        `${r.hunterCredits} recherche${r.hunterCredits > 1 ? "s" : ""} Hunter facturée${r.hunterCredits > 1 ? "s" : ""}`,
-      r.exaSearches > 0 && `${r.exaSearches} recherche${r.exaSearches > 1 ? "s" : ""} Exa`,
-    ]
-      .filter(Boolean)
-      .join(", ");
-    return {
-      ok: true,
-      message: `${r.processed} entreprises traitées : ${r.contacts} personnes ajoutées, ${r.websites} sites trouvés${cost ? ` (${cost})` : " (aucun crédit utilisé)"}. Il en reste ${r.remaining}.`,
-      notes: r.notes,
-    };
-  } catch (err) {
-    return { ok: false, message: err instanceof Error ? err.message : "Erreur.", notes: [] };
   }
 }
 
@@ -170,4 +206,92 @@ export async function verifyOutreachAddressAction(contactId: string): Promise<Qu
   } catch (err) {
     return failed(err);
   }
+}
+
+// Background batches: select companies, pick an action, Robin works through them one by one.
+
+const BatchInput = z.object({
+  kind: z.enum(["contacts", "draft", "send", "schedule"]),
+  ids: z.array(z.uuid()).min(1).max(BATCH_MAX),
+});
+
+export async function startBatchAction(kind: BatchKind, ids: string[]): Promise<{ ok: boolean; message: string }> {
+  const user = await requireUser();
+  const p = BatchInput.safeParse({ kind, ids });
+  if (!p.success) return { ok: false, message: `Sélectionne entre 1 et ${BATCH_MAX} entreprises.` };
+  try {
+    const runId = await startBatch(user.id, p.data.kind, p.data.ids);
+    after(() => runBatch(user.id, runId));
+    revalidatePath("/spontaneous");
+    return { ok: true, message: "C'est parti." };
+  } catch (err) {
+    return failed(err);
+  }
+}
+
+export async function batchStatusAction() {
+  const user = await requireUser();
+  const run = await latestBatch(user.id);
+  // Cut by a server restart: pick it up again where it stopped.
+  if (run?.status === "running" && !isLive(run.id)) after(() => runBatch(user.id, run.id));
+  return run;
+}
+
+export async function stopBatchAction(id: string) {
+  const user = await requireUser();
+  await stopBatch(user.id, z.uuid().parse(id));
+  revalidatePath("/spontaneous");
+}
+
+export async function dismissBatchAction(id: string) {
+  const user = await requireUser();
+  await dismissBatch(user.id, z.uuid().parse(id));
+  revalidatePath("/spontaneous");
+}
+
+/** Round 1: follow every company a discovery returned, in one click. */
+export async function followManyAction(
+  hits: { name: string; domain: string; snippet?: string | null; country?: string; sector?: string }[],
+) {
+  const user = await requireUser();
+  const list = z
+    .array(
+      z.object({
+        name: z.string().min(1).max(200),
+        domain: z.string().max(200),
+        snippet: z.string().max(2000).nullish(),
+        country: z.string().max(60).nullish(),
+        sector: z.string().max(80).nullish(),
+      }),
+    )
+    .max(50)
+    .parse(hits);
+  let created = 0;
+  // One tag per search round: tour 2 then proposes exactly these companies.
+  const campaign = `campaign:${new Date().toISOString().slice(0, 16)}`;
+  const ids: string[] = [];
+  for (const h of list) {
+    const r = await upsertCompany(user.id, {
+      name: h.name,
+      website: h.domain || null,
+      source: "exa",
+      description: h.snippet ?? null,
+      country: h.country ?? null,
+      sector: h.sector ?? null,
+      follow: true,
+    });
+    if (r.created) created++;
+    ids.push(r.company.id);
+  }
+  if (ids.length)
+    await db
+      .update(schema.companies)
+      .set({ tags: sql`array_append(${schema.companies.tags}, ${campaign}::text)` })
+      .where(and(eq(schema.companies.userId, user.id), inArray(schema.companies.id, ids)));
+  revalidatePath("/spontaneous");
+  revalidatePath("/companies");
+  return {
+    ok: true,
+    message: `${list.length} entreprise${list.length > 1 ? "s" : ""} suivie${list.length > 1 ? "s" : ""} (${created} nouvelle${created > 1 ? "s" : ""}).`,
+  };
 }

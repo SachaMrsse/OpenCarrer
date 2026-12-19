@@ -1,6 +1,6 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
+import { checkOAuthState } from "@/lib/email/oauth-state";
 import { exchangeGoogleCode, gmailAddress } from "@/lib/email/google";
 import { recordVerification, saveCredential } from "@/lib/integrations/credentials";
 
@@ -11,10 +11,7 @@ export async function GET(req: Request) {
   const back = (err?: string) =>
     NextResponse.redirect(new URL(`/settings?p=gmail${err ? `&err=${encodeURIComponent(err)}` : ""}`, req.url));
 
-  const jar = await cookies();
-  const expected = jar.get("google_oauth_state")?.value;
-  jar.delete({ name: "google_oauth_state", path: "/api/oauth/google" });
-  if (!expected || url.searchParams.get("state") !== expected) return back("state");
+  if (!checkOAuthState(url.searchParams.get("state"), session.user.id, "google")) return back("state");
   if (url.searchParams.get("error")) return back(url.searchParams.get("error") ?? "refus");
   const code = url.searchParams.get("code");
   if (!code) return back("code");
@@ -24,10 +21,13 @@ export async function GET(req: Request) {
     const t = await exchangeGoogleCode(code);
     if (!t.refresh_token)
       return back(
-        "Google n'a pas renvoyé de jeton durable : retire l'accès CarIn sur myaccount.google.com/permissions puis recommence.",
+        "Google n'a pas renvoyé de jeton durable : retire l'accès Robin sur myaccount.google.com/permissions puis recommence.",
       );
     const address = await gmailAddress(t.access_token);
-    await saveCredential(session.user.id, "gmail", t.refresh_token, { user: address });
+    await saveCredential(session.user.id, "gmail", t.refresh_token, {
+      user: address,
+      scopes: url.searchParams.get("scope") ?? "",
+    });
     await recordVerification(session.user.id, "gmail", { status: "connected", message: `Connecté à ${address}.` });
     return back();
   } catch (err) {

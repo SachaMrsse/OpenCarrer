@@ -2,7 +2,7 @@
 // OpenAI-compatible server (Ollama, vLLM, LM Studio) by changing baseUrl.
 import type { AIProvider } from "../interfaces/provider";
 
-export function createOpenAICompatibleProvider(opts: {
+function createOpenAICompatibleProvider(opts: {
   id: string;
   name: string;
   baseUrl: string;

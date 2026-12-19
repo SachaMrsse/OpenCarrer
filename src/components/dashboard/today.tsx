@@ -1,67 +1,152 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Phone } from "lucide-react";
 import Link from "next/link";
+import { HalftoneRobin } from "@/components/brand/halftone-robin";
 import { cn } from "@/lib/utils";
 
-/** The first thing on the dashboard: what to do now, each one a link to where it is done. */
-export function Today({
-  a,
-}: {
-  a: { talks: number; offers: number; followUps: number; readyToSend: number; toApply: number };
-}) {
-  const items = [
+export interface TodayData {
+  talks: number;
+  offers: number;
+  followUps: number;
+  readyToSend: number;
+  toApply: number;
+  emailToFind: number;
+  peopleToFind: number;
+  coreCount: number;
+  upcoming: { id: string; at: Date; call: boolean; note: string | null; company: string | null; title: string }[];
+}
+
+const day = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+const hour = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * The first thing on the home page: a printed poster (orange, the robin in cream halftone) that
+ * says what to do now, and the next dates. Each line is a link to where it is done.
+ */
+export function Today({ a, name }: { a: TodayData; name: string }) {
+  const actions = [
     {
-      n: a.talks + a.offers,
-      label: a.offers ? `En discussion, dont ${a.offers} offre${a.offers > 1 ? "s" : ""}` : "Entretiens en cours",
-      hint: "Prépare les prochains échanges",
-      href: "/applications?lane=talks",
-      tone: "bg-primary",
+      n: a.readyToSend,
+      label: "prêtes à écrire",
+      hint: "Personne et email trouvés",
+      href: "/spontaneous?step=3",
+    },
+    {
+      n: a.emailToFind,
+      label: "emails à trouver",
+      hint: a.coreCount
+        ? `Hunter pour tes ${a.coreCount} Cœur, le format pour les autres`
+        : "Marque tes Cœur pour Hunter",
+      href: "/spontaneous?step=2",
     },
     {
       n: a.followUps,
-      label: "Relances à faire",
-      hint: "Spontanées sans réponse depuis 7 jours",
-      href: "/spontaneous?view=suivi",
-      tone: "bg-warning",
+      label: "à relancer",
+      hint: "Envoyées il y a 10 jours ou plus, sans réponse",
+      href: "/applications?lane=waiting",
     },
-    {
-      n: a.readyToSend,
-      label: "Mails prêts à partir",
-      hint: "Décideur et adresse trouvés",
-      href: "/spontaneous?view=envoi",
-      tone: "bg-success",
-    },
-    {
-      n: a.toApply,
-      label: "Offres à postuler",
-      hint: "Gardées, pas encore envoyées",
-      href: "/applications?lane=todo",
-      tone: "bg-neutral/60",
-    },
+    { n: a.talks + a.offers, label: "en process", hint: "Appels et entretiens", href: "/applications?lane=talks" },
   ];
+  const first = name.split(/\s+/)[0];
+
   return (
-    <section aria-label="Aujourd'hui" className="mb-10">
-      <p className="eyebrow mb-3">Aujourd&apos;hui</p>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {items.map((i) => (
-          <Link
-            key={i.label}
-            href={i.href}
-            className={cn(
-              "group rounded-xl border border-border bg-surface p-4 shadow-paper transition-colors hover:border-foreground/30",
-              i.n === 0 && "opacity-60",
-            )}
-          >
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-sm font-medium">
-                <span className={cn("size-1.5 rounded-full", i.tone)} />
-                {i.label}
-              </span>
-              <ArrowRight className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-            </div>
-            <p className="mt-2 font-serif text-4xl leading-none tabular-nums">{i.n}</p>
-            <p className="mt-1.5 text-xs text-muted-foreground">{i.hint}</p>
-          </Link>
-        ))}
+    <section className="mb-12 grid gap-3 lg:grid-cols-[1.15fr_1fr]">
+      {/* The poster. */}
+      <div className="relative isolate min-h-[22rem] overflow-hidden rounded-3xl bg-primary p-7 text-primary-foreground">
+        <div className="flex items-start justify-between gap-4 text-[11px] leading-tight">
+          <p className="font-mono tracking-[0.14em] uppercase opacity-80">
+            Aujourd&apos;hui
+            <br />
+            {new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}
+          </p>
+          <p className="text-right">
+            <span className="font-medium">Rouge-gorge familier | Erithacus rubecula</span>
+            <br />
+            <span className="opacity-70">Robin, trame n° 01</span>
+          </p>
+        </div>
+        <HalftoneRobin
+          mono
+          className="pointer-events-none absolute top-10 -right-12 -z-10 h-[120%] w-auto text-primary-foreground opacity-90"
+        />
+        <div className="absolute bottom-7 left-7 max-w-[15rem]">
+          <h2 className="font-display text-[3.4rem] leading-[0.92]">
+            Bonjour
+            <br />
+            {first}.
+          </h2>
+          <p className="mt-3 text-sm opacity-80">
+            {a.readyToSend > 0
+              ? `${a.readyToSend} entreprise${a.readyToSend > 1 ? "s" : ""} t'attend${a.readyToSend > 1 ? "ent" : ""} : écris avant qu'elles publient.`
+              : "Rien n'attend d'être écrit. Trouve de nouvelles personnes dans Prospection."}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <ul className="stagger grid flex-1 grid-cols-2 gap-3">
+          {actions.map((x) => (
+            <li key={x.label}>
+              <Link
+                href={x.href}
+                className={cn(
+                  "group flex h-full flex-col justify-between rounded-3xl p-5 transition-colors",
+                  x.n > 0 ? "bg-muted/60 hover:bg-muted" : "bg-muted/30 text-muted-foreground hover:bg-muted/50",
+                )}
+              >
+                <div className="flex items-start justify-between">
+                  <span className="font-display text-5xl leading-none tabular-nums">{x.n}</span>
+                  <ArrowUpRight className="size-4 opacity-40 transition-opacity group-hover:opacity-100" />
+                </div>
+                <div className="mt-4">
+                  <p className="text-sm font-medium">{x.label}</p>
+                  <p className="text-xs text-muted-foreground">{x.hint}</p>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+
+        <div className="rounded-3xl bg-muted/60 p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="eyebrow">Prochaines dates</p>
+            <Link href="/applications" className="text-xs text-muted-foreground hover:text-foreground">
+              Suivi
+            </Link>
+          </div>
+          {a.upcoming.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Aucune date. Quand on te répond, note-le dans Suivi : la date part dans ton Calendrier.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {a.upcoming.map((u) => {
+                const timed = u.at.getHours() !== 0 || u.at.getMinutes() !== 0;
+                const Icon = u.call ? Phone : CalendarDays;
+                return (
+                  <li key={u.id} className="flex items-center gap-3 text-sm">
+                    <Icon className={cn("size-4 shrink-0", u.call ? "text-primary" : "text-muted-foreground")} />
+                    <span className="w-28 shrink-0 font-mono text-xs text-muted-foreground capitalize">
+                      {day.format(u.at)}
+                      {timed && ` ${hour.format(u.at)}`}
+                    </span>
+                    <span className="truncate">
+                      <span className="font-medium">{u.company ?? u.title}</span>
+                      {u.note && (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          ·{" "}
+                          {/^https?:\/\//.test(u.note)
+                            ? u.note.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]
+                            : u.note}
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       </div>
     </section>
   );

@@ -11,7 +11,6 @@ import {
   type PreparedEmail,
 } from "@/app/(app)/spontaneous/actions";
 import { EmailStatus } from "@/components/crm/email-status";
-import { Monogram } from "@/components/folder/monogram";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
@@ -69,7 +68,7 @@ export function OutreachQueue({ items }: { items: QueueItem[] }) {
   if (!current)
     return (
       <EmptyState title={items.length ? "Tout est traité pour ces filtres" : "Personne à qui écrire pour l'instant"}>
-        Une entreprise arrive ici quand CarIn connaît l&apos;adresse d&apos;un décideur (Talent Acquisition ou RH
+        Une entreprise arrive ici quand Robin connaît l&apos;adresse d&apos;un décideur (Talent Acquisition ou RH
         d&apos;abord). Lance « Trouver les décideurs » pour en ajouter.
       </EmptyState>
     );
@@ -80,20 +79,19 @@ export function OutreachQueue({ items }: { items: QueueItem[] }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
-      <section className="rounded-xl border border-border bg-surface p-6 shadow-paper">
+      <section className="rounded-2xl bg-surface ring-1 ring-border/60 p-6 shadow-paper">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
-            <Monogram name={current.name} />
             <div className="min-w-0">
-              <h2 className="truncate font-serif text-3xl leading-none">{current.name}</h2>
-              <p className="mt-1.5 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
+              <h2 className="truncate font-display text-3xl leading-none">{current.name}</h2>
+              <p className="mt-1.5 text-[11px] tracking-wider text-muted-foreground uppercase">
                 {[current.tier && tierLabel(current.tier), current.priority && `Priorité ${current.priority}`]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
             </div>
           </div>
-          <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
             {done.length + 1} / {items.length}
           </span>
         </div>
@@ -101,7 +99,7 @@ export function OutreachQueue({ items }: { items: QueueItem[] }) {
         <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-muted/60 px-4 py-3 text-sm">
           <span className="font-medium">{current.fullName}</span>
           {current.title && <span className="text-muted-foreground">{current.title}</span>}
-          <span className="font-mono text-xs">{current.email}</span>
+          <span className="text-xs">{current.email}</span>
           <EmailStatus status={current.emailStatus} />
           {current.linkedinUrl && (
             <a
@@ -251,7 +249,7 @@ export function OutreachQueue({ items }: { items: QueueItem[] }) {
           {left.slice(1, 9).map((i) => (
             <li key={i.companyId} className="flex items-center justify-between gap-2 text-sm">
               <span className="truncate">{i.name}</span>
-              <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground">{i.priority ?? ""}</span>
+              <span className="shrink-0 text-[10.5px] text-muted-foreground">{i.priority ?? ""}</span>
             </li>
           ))}
           {left.length > 9 && <li className="text-xs text-muted-foreground">et {left.length - 9} autres</li>}

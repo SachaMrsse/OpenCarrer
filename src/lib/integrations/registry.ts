@@ -4,7 +4,12 @@ import { anthropicProvider } from "@/lib/ai/providers/anthropic";
 import { claudeCliEnabled, runClaudeCli } from "@/lib/ai/providers/claude-cli";
 import { connectionFrom, EMAIL_PRESETS, verifyEmail } from "@/lib/email/imap";
 import { googleConfigured, googleRedirectUri, verifyGoogle } from "@/lib/email/google";
-import { microsoftConfigured, microsoftRedirectUri, verifyMicrosoft } from "@/lib/email/microsoft";
+import {
+  microsoftConfigError,
+  microsoftConfigured,
+  microsoftRedirectUri,
+  verifyMicrosoft,
+} from "@/lib/email/microsoft";
 import { geminiProvider, openaiProvider } from "@/lib/ai/providers/openai";
 import { verifyOpenClaw } from "@/lib/openclaw/client";
 import { HunterError, hunterAccount } from "@/lib/contacts/hunter";
@@ -15,7 +20,7 @@ import type { ResolvedCredential, VerifyResult } from "./types";
 export type IntegrationId =
   "claude-cli" | "anthropic" | "openai" | "gemini" | "exa" | "hunter" | "openclaw" | "gmail" | "outlook" | "email";
 
-export interface ConfigField {
+interface ConfigField {
   key: string;
   label: string;
   placeholder: string;
@@ -41,7 +46,7 @@ export interface IntegrationDefinition {
   setup: string[];
   costNote?: string;
   /** Connected through an OAuth redirect instead of a pasted key. */
-  oauth?: { provider: "Google" | "Microsoft"; start: string; ready: () => boolean };
+  oauth?: { provider: "Google" | "Microsoft"; start: string; ready: () => boolean | Promise<boolean> };
   /** False when the integration is planned but not usable yet. */
   available: boolean;
   availableInPhase?: number;
@@ -71,8 +76,8 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     ],
     setup: [
       "Installe Claude Code et connecte-toi avec ton compte Claude : claude puis /login.",
-      "Ajoute CLAUDE_CLI_ENABLED=true dans .env.local, puis relance CarIn.",
-      "Fonctionne seulement si CarIn tourne sur la même machine (pas dans Docker).",
+      "Ajoute CLAUDE_CLI_ENABLED=true dans .env.local, puis relance Robin.",
+      "Fonctionne seulement si Robin tourne sur la même machine (pas dans Docker).",
     ],
     costNote:
       "Consomme les limites d'usage de ton abonnement Claude. Le CLI est lancé sans aucun outil : il ne peut ni lire tes fichiers ni exécuter de commandes.",
@@ -247,7 +252,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     name: "OpenClaw",
     category: "Agents",
     requiresSecret: true,
-    description: "Orchestration des agents CarIn : un agent par action.",
+    description: "Orchestration des agents Robin : un agent par action.",
     capabilities: ["Career Manager", "Sous-agents", "Skills", "Automatisations"],
     secretLabel: "Token du gateway",
     secretPlaceholder: "Token d'authentification du gateway",
@@ -265,7 +270,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
       "Lance le gateway : openclaw daemon start (ou openclaw gateway).",
       "Active l'API HTTP : gateway.http.endpoints.chatCompletions.enabled = true.",
       "Récupère le token du gateway (openclaw dashboard l'utilise) et colle-le ici.",
-      "Installe les agents CarIn : voir openclaw/README.md dans le repo.",
+      "Installe les agents Robin : voir openclaw/README.md dans le repo.",
     ],
     costNote: "Ce token donne un accès opérateur complet à ton gateway. Garde le gateway en local (loopback).",
     available: true,
@@ -283,23 +288,23 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     requiresSecret: true,
     oauth: { provider: "Google", start: "/api/oauth/google/start", ready: googleConfigured },
     description:
-      "Ta boîte Gmail, connectée par Google en un clic : pas de mot de passe d'application. CarIn prépare des brouillons et envoie seulement les mails sur lesquels tu cliques « Envoyer ».",
+      "Ta boîte Gmail, connectée par Google en un clic : pas de mot de passe d'application. Robin prépare des brouillons, envoie seulement les mails sur lesquels tu cliques « Envoyer », et te montre les réponses de tes contacts.",
     capabilities: ["Brouillons", "Envoi un par un", "Pièces jointes", "Copie cachée"],
     secretLabel: "",
     secretPlaceholder: "",
     envSecret: "",
     fields: [{ key: "user", label: "Adresse", placeholder: "", envVar: "GMAIL_USER" }],
     setup: [
-      "Clique sur « Se connecter avec Google », choisis ton compte et accepte « Gérer les brouillons et envoyer des e-mails ».",
+      "Clique sur « Se connecter avec Google », choisis ton compte et accepte les deux accès : « Gérer les brouillons et envoyer des e-mails » et « Consulter vos e-mails » (Robin n'affiche que les mails de tes contacts).",
       "Google peut afficher « Application non validée » : c'est ta propre app, clique sur Continuer.",
     ],
     costNote: "Gratuit. Tu peux retirer l'accès à tout moment sur myaccount.google.com/permissions.",
     available: true,
     async verify(cred) {
-      if (!googleConfigured()) {
+      if (!(await googleConfigured())) {
         return {
           status: "connection_error",
-          message: `Connexion Google non configurée sur ce serveur (GOOGLE_CLIENT_ID). URL de redirection à déclarer : ${googleRedirectUri()}`,
+          message: `Connexion Google pas encore configurée : suis les étapes ci-dessous. URL de redirection à déclarer : ${googleRedirectUri()}`,
         };
       }
       return verifyGoogle(cred.secret!);
@@ -312,24 +317,24 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     requiresSecret: true,
     oauth: { provider: "Microsoft", start: "/api/oauth/microsoft/start", ready: microsoftConfigured },
     description:
-      "Ta boîte Outlook, Hotmail ou Microsoft 365 (école, entreprise), connectée par Microsoft. CarIn crée des brouillons, n'envoie jamais rien.",
-    capabilities: ["Brouillons", "Pièces jointes"],
+      "Ta boîte Microsoft 365 (école, entreprise), connectée par Microsoft. Robin lit ta boîte de réception, crée des brouillons et envoie seulement quand tu cliques sur Envoyer.",
+    capabilities: ["Boîte de réception", "Envoi", "Brouillons", "Pièces jointes"],
     secretLabel: "",
     secretPlaceholder: "",
     envSecret: "",
     fields: [{ key: "user", label: "Adresse", placeholder: "", envVar: "OUTLOOK_USER" }],
     setup: [
-      "Clique sur « Se connecter avec Microsoft » et accepte l'accès aux brouillons.",
-      "Certaines écoles bloquent les applications externes : dans ce cas, utilise une adresse Outlook personnelle ou Gmail.",
+      "Clique sur « Se connecter avec Microsoft » et accepte : lire ton profil, lire et écrire tes mails, envoyer en ton nom.",
+      "Certaines écoles bloquent les applications externes : dans ce cas, utilise Gmail (ou MICROSOFT_TENANT_ID=common dans .env.local pour une adresse Outlook personnelle).",
     ],
     costNote:
-      "Gratuit. Tu peux retirer l'accès à tout moment sur account.microsoft.com > Confidentialité > Applications.",
+      "Gratuit. Tu peux retirer l'accès à tout moment sur myapplications.microsoft.com (compte d'école ou d'entreprise).",
     available: true,
     async verify(cred) {
       if (!microsoftConfigured()) {
         return {
           status: "connection_error",
-          message: `Connexion Microsoft non configurée sur ce serveur (MICROSOFT_CLIENT_ID). URL de redirection à déclarer : ${microsoftRedirectUri()}`,
+          message: `Connexion Microsoft non configurée sur ce serveur. ${microsoftConfigError()} URL de redirection à déclarer : ${microsoftRedirectUri()}`,
         };
       }
       return verifyMicrosoft(cred.secret!);
@@ -337,11 +342,11 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
   },
   {
     id: "email",
-    name: "Autre boîte (IMAP)",
+    name: "Autre boîte (avancé)",
     category: "Email",
     requiresSecret: true,
     description:
-      "Ta boîte mail pour préparer des brouillons de candidature et repérer les réponses. CarIn n'envoie jamais rien.",
+      "Ta boîte mail pour préparer des brouillons de candidature et repérer les réponses. Robin n'envoie jamais rien.",
     capabilities: ["Brouillons", "Pièces jointes", "Détection des réponses"],
     secretLabel: "Mot de passe d'application",
     secretPlaceholder: "16 caractères, pas ton mot de passe habituel",

@@ -5,6 +5,16 @@ import { applyPattern, companyPattern } from "@/lib/outreach/email-pattern";
 
 const { companies, contacts } = schema;
 
+/** The domain most named colleagues' real addresses use, or the site's domain. */
+function mailDomain(known: { email: string; fullName: string }[], siteDomain: string): string {
+  const counts = new Map<string, number>();
+  for (const k of known) {
+    const d = k.email.toLowerCase().split("@")[1];
+    if (d && companyPattern([k], d)) counts.set(d, (counts.get(d) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? siteDomain.toLowerCase();
+}
+
 /** Addresses a format is learned from first; guesses only when nothing better is known. */
 const TRUSTED = ["verified", "found", "provided"];
 
@@ -51,16 +61,19 @@ export async function fillFromPatterns(userId: string, opts: { companyId?: strin
       mine
         .filter((p) => p.email && statuses.includes(p.emailStatus))
         .map((p) => ({ email: p.email!, fullName: p.fullName }));
+    // The mail domain can differ from the site (acme.ai site, @acme.com addresses): a real
+    // address of a named colleague tells which one is used.
+    const domain = mailDomain(known(TRUSTED), c.domain!);
     // Real addresses first, then what Hunter or an earlier run said, then (last) earlier guesses.
-    const trusted = companyPattern(known(TRUSTED), c.domain!);
+    const trusted = companyPattern(known(TRUSTED), domain);
     const hint = (opts.companyId ? opts.hint : null) ?? c.pattern;
-    const learned = trusted ?? (hint ? null : companyPattern(known(["guessed"]), c.domain!));
+    const learned = trusted ?? (hint ? null : companyPattern(known(["guessed"]), domain));
     const pattern = trusted?.pattern ?? hint ?? learned?.pattern;
     if (!pattern) continue;
     if (pattern !== c.pattern) await db.update(companies).set({ emailPattern: pattern }).where(eq(companies.id, c.id));
     const taken = new Set(people.filter((p) => p.email).map((p) => p.email!.toLowerCase()));
     for (const p of mine.filter((x) => !x.email)) {
-      const email = applyPattern(pattern, p.fullName, c.domain!);
+      const email = applyPattern(pattern, p.fullName, domain);
       // Two people can map to one address ("{last}" and two Durand): never give it twice.
       if (!email || taken.has(email)) continue;
       taken.add(email);
@@ -72,12 +85,15 @@ export async function fillFromPatterns(userId: string, opts: { companyId?: strin
           // More colleagues on the same format, more likely it holds.
           confidence: Math.min(85, 55 + 10 * (learned?.seen ?? 1)),
           // Keeps what was already written about the person.
-          notes: sql`concat_ws(E'\n', nullif(${contacts.notes}, ''), ${`Adresse déduite du format ${pattern}`})`,
+          notes: sql`concat_ws(E'\n', nullif(${contacts.notes}, ''), ${`Adresse déduite du format ${pattern}`}::text)`,
         })
         .where(and(eq(contacts.id, p.id), or(isNull(contacts.email), eq(contacts.email, ""))))
         .returning({ id: contacts.id })
         // Taken by a contact of another company (the unique index is per user): skip this one.
-        .catch(() => []);
+        .catch((err) => {
+          if (!String(err?.cause ?? err).includes("unique")) console.error("[email-patterns]", err?.cause ?? err);
+          return [];
+        });
       filled += done.length;
     }
   }

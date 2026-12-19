@@ -1,50 +1,25 @@
-import {
-  Bot,
-  Briefcase,
-  LayoutDashboard,
-  type LucideIcon,
-  Send,
-  Settings,
-  Sprout,
-  UserRound,
-  Users,
-} from "lucide-react";
+import { dotIcon } from "@/components/brand/dot-icons";
 
 export interface NavItem {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   /** Other routes that belong to this entry (e.g. /companies lives under Contacts). */
   match?: string[];
+  /** One line under the label in the sidebar: what this page is for. */
+  hint?: string;
 }
 
-/** Main work area, in the order the user goes through it. */
+/** The work, in the order it happens: find and write, then follow up. */
 export const NAV: NavItem[] = [
-  { href: "/assistant", label: "Assistant", icon: Bot },
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/applications", label: "Candidatures", icon: Briefcase },
-  { href: "/spontaneous", label: "Spontanées", icon: Send },
-  { href: "/contacts", label: "Contacts", icon: Users, match: ["/companies"] },
+  { href: "/", label: "Accueil", icon: dotIcon("home") },
+  { href: "/spontaneous", label: "Prospection", icon: dotIcon("send") },
+  { href: "/applications", label: "Suivi", icon: dotIcon("calendar") },
+  { href: "/contacts", label: "Contacts", icon: dotIcon("people"), match: ["/companies"] },
 ];
 
-/** Account area, pinned to the bottom of the sidebar. */
-export const ACCOUNT_NAV: NavItem[] = [
-  { href: "/profile", label: "Profil", icon: UserRound },
-  { href: "/settings", label: "Paramètres", icon: Settings },
-];
-
-/** Modules not built yet: reachable by URL only, with an honest placeholder. */
-export interface UpcomingModule extends NavItem {
-  purpose: string;
-  upcoming: string[];
-}
-
-export const UPCOMING: UpcomingModule[] = [
-  {
-    href: "/growth",
-    label: "Croissance",
-    icon: Sprout,
-    purpose: "Objectifs, compétences à acquérir et roadmap.",
-    upcoming: ["Objectifs court et long terme", "Analyse des compétences demandées", "Roadmap avec suivi"],
-  },
+/** Helpers kept out of the main path. */
+export const TOOLS_NAV: NavItem[] = [
+  { href: "/assistant", label: "Assistant", icon: dotIcon("spark") },
+  { href: "/inbox", label: "Boîte mail", icon: dotIcon("inbox") },
 ];

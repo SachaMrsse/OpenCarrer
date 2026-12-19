@@ -1,0 +1,97 @@
+"use client";
+
+import { Sparkles } from "lucide-react";
+import { useActionState, useRef, useState, useTransition } from "react";
+import { suggestPeopleTargetsAction } from "@/app/(app)/actions";
+import { saveProspectingAction } from "@/app/(app)/settings/actions";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { PEOPLE_TARGETS, type PeopleTarget } from "@/lib/outreach/lookup-plan";
+import { cn } from "@/lib/utils";
+
+export function ProspectingForm({ people, calendar, mac }: { people: PeopleTarget[]; calendar: string; mac: boolean }) {
+  const [state, action, pending] = useActionState(saveProspectingAction, null);
+  const people_ = useRef<HTMLDivElement>(null);
+  const [suggesting, startSuggest] = useTransition();
+  const [suggestNote, setSuggestNote] = useState<string | null>(null);
+  const suggest = () =>
+    startSuggest(async () => {
+      const res = await suggestPeopleTargetsAction();
+      if (!res.ok) return setSuggestNote(res.message ?? "L'IA n'a pas répondu.");
+      people_.current?.querySelectorAll<HTMLInputElement>('input[name="people"]').forEach((box) => {
+        box.checked = res.targets.includes(box.value);
+      });
+      setSuggestNote("Cases cochées selon ton profil. Enregistre pour garder ce choix.");
+    });
+  return (
+    <Card className="p-6">
+      <form action={action} className="space-y-8">
+        <fieldset>
+          <legend className="text-sm font-medium">Qui chercher dans chaque entreprise</legend>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Coche qui Robin doit chercher sur LinkedIn. Il garde jusqu&apos;à 3 personnes par entreprise, le recrutement
+            en premier. Dans un fonds VC, « Partners » et « Équipe d&apos;investissement » ensemble donnent les
+            meilleurs contacts.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={suggest}
+              disabled={suggesting}
+              className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 font-medium text-primary transition-colors hover:bg-primary/20 disabled:opacity-60"
+            >
+              <Sparkles className={cn("size-3.5", suggesting && "animate-pulse")} strokeWidth={2} />
+              {suggesting ? "L'IA réfléchit…" : "Suggérer avec l'IA"}
+            </button>
+            {suggestNote && <span className="text-muted-foreground">{suggestNote}</span>}
+          </div>
+          <div ref={people_} className="mt-3 grid gap-2 sm:grid-cols-2">
+            {PEOPLE_TARGETS.map((t) => (
+              <label
+                key={t.id}
+                className="flex cursor-pointer items-start gap-3 rounded-2xl bg-muted/60 p-4 has-[:checked]:bg-foreground has-[:checked]:text-background"
+              >
+                <input
+                  type="checkbox"
+                  name="people"
+                  value={t.id}
+                  defaultChecked={people.includes(t.id)}
+                  className="mt-0.5 size-4 accent-primary"
+                />
+                <span>
+                  <span className="block text-sm font-medium">{t.label}</span>
+                  <span className="mt-0.5 block text-xs opacity-70">{t.hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="text-sm font-medium">Calendrier des relances et des appels</legend>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {mac
+              ? "Quand tu notes une réponse dans Suivi, l'événement est créé dans l'app Calendrier de ton Mac, dans ce calendrier (créé s'il n'existe pas). La première fois, macOS te demande d'autoriser l'accès."
+              : "Robin ne tourne pas sur un Mac : chaque date se télécharge en fichier .ics, à ouvrir dans ton calendrier."}
+          </p>
+          <Input name="calendar" defaultValue={calendar} aria-label="Nom du calendrier" className="mt-3 max-w-xs" />
+        </fieldset>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="submit"
+            disabled={pending}
+            className="inline-flex h-9 items-center rounded-full bg-foreground px-4.5 text-sm font-medium text-background hover:bg-foreground/85 disabled:opacity-50"
+          >
+            {pending ? "Enregistrement…" : "Enregistrer"}
+          </button>
+          {state && (
+            <p role="status" className={cn("text-sm", state.ok ? "text-success" : "text-danger")}>
+              {state.message}
+            </p>
+          )}
+        </div>
+      </form>
+    </Card>
+  );
+}

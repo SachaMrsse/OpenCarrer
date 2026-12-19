@@ -11,7 +11,7 @@ export interface TabItem {
 /** URL-driven tabs (no client state): each tab is a link, so views are shareable. */
 export function Tabs({ items, className }: { items: TabItem[]; className?: string }) {
   return (
-    <div role="tablist" className={cn("mb-6 flex gap-6 border-b border-border", className)}>
+    <div role="tablist" className={cn("mb-6 flex gap-1", className)}>
       {items.map((t) => (
         <Link
           key={t.label}
@@ -19,14 +19,14 @@ export function Tabs({ items, className }: { items: TabItem[]; className?: strin
           role="tab"
           aria-selected={t.active}
           className={cn(
-            "-mb-px border-b-2 pb-2 text-sm transition-colors",
+            "rounded-full px-3.5 py-1.5 text-sm transition-colors",
             t.active
-              ? "border-foreground font-medium text-foreground"
-              : "border-transparent text-muted-foreground hover:text-foreground",
+              ? "bg-foreground font-medium text-background"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
           {t.label}
-          {t.count != null && <span className="ml-1.5 tabular-nums text-muted-foreground">{t.count}</span>}
+          {t.count != null && <span className="ml-1.5 tabular-nums opacity-60">{t.count}</span>}
         </Link>
       ))}
     </div>

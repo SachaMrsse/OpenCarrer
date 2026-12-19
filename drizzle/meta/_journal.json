@@ -50,6 +50,55 @@
       "when": 1797267941263,
       "tag": "0006_email_pattern",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797327115203,
+      "tag": "0007_contact_phone",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797330024731,
+      "tag": "0008_one_batch",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797493588197,
+      "tag": "0009_application_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797504785317,
+      "tag": "0010_prospecting",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797526465893,
+      "tag": "0011_profile_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797613451482,
+      "tag": "0012_offers_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797659329386,
+      "tag": "0013_scheduled_send",
+      "breakpoints": true
     }
   ]
 }

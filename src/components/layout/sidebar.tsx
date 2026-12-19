@@ -1,99 +1,96 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { Search } from "lucide-react";
-import { useEffect, useRef } from "react";
-import { ACCOUNT_NAV, NAV, type NavItem } from "@/lib/navigation";
+import { usePathname } from "next/navigation";
+import { ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { Logo } from "@/components/brand/logo";
+import { AccountMenu } from "./account-menu";
+import { SidebarSearch } from "./sidebar-search";
+import { NAV, TOOLS_NAV, type NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
-function NavLink({ item, active }: { item: NavItem; active: boolean }) {
+function NavLink({ item, active, small }: { item: NavItem; active: boolean; small?: boolean }) {
   const Icon = item.icon;
   return (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors",
-        active
-          ? "bg-surface font-medium text-foreground shadow-paper ring-1 ring-border"
-          : "text-muted-foreground hover:bg-surface/70 hover:text-foreground",
+        "group flex items-center gap-3 rounded-xl px-3 transition-colors",
+        small ? "py-1.5 text-[13px]" : "py-2 text-sm",
+        active ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
-      <Icon className="size-4" strokeWidth={1.75} />
-      {item.label}
+      <Icon className={cn("shrink-0", small ? "size-3.5" : "size-4")} strokeWidth={1.75} />
+      <span className="min-w-0">
+        <span className={cn("block", active && "font-medium")}>{item.label}</span>
+        {item.hint && !small && (
+          <span
+            className={cn("block truncate text-[11px]", active ? "text-background/60" : "text-muted-foreground/70")}
+          >
+            {item.hint}
+          </span>
+        )}
+      </span>
     </Link>
   );
 }
 
-export function Sidebar({ userName }: { userName: string }) {
+export function Sidebar({
+  userName,
+  userEmail,
+  userImage,
+}: {
+  userName: string;
+  userEmail: string;
+  userImage?: string | null;
+}) {
   const pathname = usePathname();
-  const router = useRouter();
-  const searchRef = useRef<HTMLInputElement>(null);
   const isActive = (item: NavItem) =>
     item.href === "/"
       ? pathname === "/"
       : [item.href, ...(item.match ?? [])].some((h) => pathname === h || pathname.startsWith(h + "/"));
-
-  // Cmd/Ctrl+K focuses the global search from anywhere.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  const inTools = TOOLS_NAV.some(isActive);
+  const [toolsOpen, setToolsOpen] = useState(inTools);
+  // Arriving on a tool opens the group; the button can still fold it afterwards.
+  const [seenTools, setSeenTools] = useState(inTools);
+  if (inTools !== seenTools) {
+    setSeenTools(inTools);
+    if (inTools) setToolsOpen(true);
+  }
 
   return (
-    <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-border/70 bg-background px-3 py-5">
-      <Link href="/" className="mb-6 flex items-center gap-2 px-2">
-        <span className="grid size-6 place-items-center rounded-md bg-foreground font-mono text-xs font-semibold text-background">
-          c
-        </span>
-        <span className="font-mono text-[15px] tracking-tight">carin</span>
-        <span className="rounded bg-foreground px-1 py-px font-mono text-[9px] tracking-widest text-background">
-          BETA
-        </span>
+    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col px-4 py-6">
+      <Link href="/" className="mb-7 flex items-center gap-2 px-3" aria-label="Robin, accueil">
+        <Logo className="text-[28px]" />
       </Link>
 
-      <form
-        role="search"
-        className="relative mb-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const q = searchRef.current?.value.trim();
-          if (q) router.push(`/search?q=${encodeURIComponent(q)}`);
-        }}
-      >
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <input
-          ref={searchRef}
-          name="q"
-          aria-label="Rechercher"
-          placeholder="Rechercher"
-          className="h-8 w-full rounded-lg border border-border bg-surface pl-8 pr-10 text-sm placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-        />
-        <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-border px-1 font-sans text-[10px] text-muted-foreground">
-          ⌘K
-        </kbd>
-      </form>
+      <SidebarSearch />
 
-      <nav aria-label="Navigation principale" className="flex flex-1 flex-col gap-0.5">
-        <p className="eyebrow mb-1.5 px-2.5 text-[10px]">Travail</p>
+      <nav aria-label="Navigation principale" className="flex flex-col gap-1">
         {NAV.map((item) => (
           <NavLink key={item.href} item={item} active={isActive(item)} />
         ))}
       </nav>
 
-      <nav aria-label="Compte" className="flex flex-col gap-0.5 border-t border-border pt-3">
-        <p className="eyebrow mb-1.5 truncate px-2.5 text-[10px]">Compte · {userName}</p>
-        {ACCOUNT_NAV.map((item) => (
-          <NavLink key={item.href} item={item} active={isActive(item)} />
-        ))}
+      <nav aria-label="Outils" className="mt-6 flex flex-col gap-0.5">
+        <button
+          type="button"
+          onClick={() => setToolsOpen((o) => !o)}
+          aria-expanded={toolsOpen}
+          className="eyebrow mb-1 flex items-center gap-1.5 rounded-lg px-3 py-1 text-left text-[10px] hover:text-foreground"
+        >
+          Outils
+          <ChevronRight className={cn("size-3 transition-transform", toolsOpen && "rotate-90")} strokeWidth={2} />
+        </button>
+        {toolsOpen && TOOLS_NAV.map((item) => <NavLink key={item.href} item={item} active={isActive(item)} small />)}
       </nav>
+
+      <div className="flex-1" />
+
+      <div aria-hidden className="rule-dots mx-3 mb-3" />
+      <AccountMenu name={userName} email={userEmail} image={userImage} />
     </aside>
   );
 }

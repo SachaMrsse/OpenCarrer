@@ -7,8 +7,7 @@ import type { AIProvider } from "./interfaces/provider";
 import { aiProviders } from "./registry";
 
 // "auto" prefers the Claude subscription (no per-token cost), then API keys.
-export const AI_ORDER = ["claude-cli", "anthropic", "openai", "gemini"] as const;
-export type AIChoice = "auto" | (typeof AI_ORDER)[number];
+const AI_ORDER = ["claude-cli", "anthropic", "openai", "gemini"] as const;
 
 export interface ResolvedAI {
   provider: AIProvider;

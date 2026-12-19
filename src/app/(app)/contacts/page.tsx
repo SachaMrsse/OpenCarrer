@@ -1,14 +1,17 @@
-import Link from "next/link";
-import { EmailStatus } from "@/components/crm/email-status";
+import { Plus, Upload } from "lucide-react";
+import { ContactsTable } from "@/components/crm/contacts-table";
 import { ContactsTabs } from "@/components/crm/contacts-tabs";
 import { ExportLink } from "@/components/crm/export-link";
 import { ImportSection } from "@/components/crm/import-section";
-import { SearchBox } from "@/components/crm/search-box";
 import { PageHeader } from "@/components/layout/page-header";
-import { buttonVariants } from "@/components/ui/button";
+import { ActionForm } from "@/components/ui/action-form";
 import { EmptyState } from "@/components/ui/card";
+import { Input, Select } from "@/components/ui/input";
+import { PanelToolbar } from "@/components/ui/panel-toolbar";
 import { requireUser } from "@/lib/auth/session";
+import { PHONE_KINDS } from "@/lib/contacts/phone";
 import { listContacts } from "@/lib/data/crm";
+import { addContactFromListAction } from "./actions";
 
 export default async function ContactsPage({
   searchParams,
@@ -17,87 +20,73 @@ export default async function ContactsPage({
 }) {
   const user = await requireUser();
   const { q, import: importOpen } = await searchParams;
-  const contacts = await listContacts(user.id, q);
-  const showImport = importOpen === "1";
+  const contacts = await listContacts(user.id, q, 5000);
 
   return (
     <>
       <PageHeader
         eyebrow="Contacts · Personnes"
         title="Les gens à qui écrire"
-        description="Les personnes que tu connais ou que CarIn a trouvées. Les agents ne recherchent pas ce qui est déjà ici."
-        actions={
-          <>
-            <SearchBox defaultValue={q} placeholder="Nom, email, poste, entreprise" />
-            <ExportLink type="contacts" />
-            <Link
-              href={showImport ? "/contacts" : "/contacts?import=1"}
-              className={buttonVariants({ variant: showImport ? "ghost" : "primary", size: "md" })}
-            >
-              {showImport ? "Fermer l'import" : "Importer Excel"}
-            </Link>
-          </>
-        }
+        description="Les personnes que tu connais ou que Robin a trouvées. Filtre en un clic, la loupe complète LinkedIn et email."
       />
       <ContactsTabs active="people" />
-      {showImport && <ImportSection />}
+      <PanelToolbar
+        initial={importOpen === "1" ? "import" : undefined}
+        aside={
+          <>
+            <ExportLink type="contacts" />
+          </>
+        }
+        panels={[
+          {
+            id: "add",
+            label: "Ajouter un contact",
+            icon: <Plus className="size-4" />,
+            primary: true,
+            hint: "L'entreprise est retrouvée par son nom, ou créée.",
+            content: (
+              <ActionForm action={addContactFromListAction} submit="Ajouter" pendingLabel="Ajout…">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Input name="fullName" placeholder="Prénom Nom" aria-label="Nom" required />
+                  <Input name="title" placeholder="Poste" aria-label="Poste" />
+                  <Input name="companyName" placeholder="Entreprise" aria-label="Entreprise" />
+                  <Input name="email" type="email" placeholder="Email" aria-label="Email" />
+                  <div className="flex gap-2">
+                    <Select
+                      name="phoneKind"
+                      defaultValue="mobile"
+                      aria-label="Type de numéro"
+                      className="w-32 shrink-0"
+                    >
+                      {PHONE_KINDS.map((k) => (
+                        <option key={k.id} value={k.id}>
+                          {k.label}
+                        </option>
+                      ))}
+                    </Select>
+                    <Input name="phone" type="tel" placeholder="Téléphone" aria-label="Téléphone" />
+                  </div>
+                  <Input name="linkedinUrl" placeholder="https://www.linkedin.com/in/…" aria-label="LinkedIn" />
+                </div>
+              </ActionForm>
+            ),
+          },
+          {
+            id: "import",
+            label: "Importer",
+            icon: <Upload className="size-4" />,
+            hint: "Excel ou CSV. Les doublons sont détectés, les entreprises créées au passage.",
+            content: <ImportSection />,
+          },
+        ]}
+      />
 
       {contacts.length === 0 ? (
         <EmptyState title={q ? "Aucun contact ne correspond." : "Aucun contact pour l'instant"}>
-          {!q &&
-            "Importe la liste que tu as déjà (Excel ou CSV). Les doublons sont détectés automatiquement, et les entreprises sont créées au passage."}
+          {!q && "Ajoute une personne ou importe la liste que tu as déjà (Excel ou CSV)."}
         </EmptyState>
       ) : (
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-border text-xs text-muted-foreground">
-            <tr>
-              {["Nom", "Poste", "Entreprise", "Email", "", "Source"].map((h, i) => (
-                <th key={i} className="pb-2 pr-4 font-medium">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {contacts.map((c) => (
-              <tr key={c.id}>
-                <td className="py-2.5 pr-4 font-medium">
-                  {c.fullName}
-                  {c.linkedinUrl && (
-                    <a
-                      href={c.linkedinUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ml-2 text-xs font-normal text-primary hover:underline"
-                    >
-                      LinkedIn
-                    </a>
-                  )}
-                </td>
-                <td className="py-2.5 pr-4 text-muted-foreground">{c.title ?? "—"}</td>
-                <td className="py-2.5 pr-4">
-                  {c.companyId ? (
-                    <Link href={`/companies/${c.companyId}`} className="hover:underline">
-                      {c.company}
-                    </Link>
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td className="py-2.5 pr-4 text-muted-foreground">{c.email ?? "—"}</td>
-                <td className="py-2.5 pr-4">
-                  <span className="whitespace-nowrap">
-                    <EmailStatus status={c.emailStatus} />
-                    {c.confidence != null && (
-                      <span className="ml-1.5 text-xs text-muted-foreground">{c.confidence}%</span>
-                    )}
-                  </span>
-                </td>
-                <td className="py-2.5 text-xs text-muted-foreground">{c.isDemo ? "Démo" : (c.source ?? "—")}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ContactsTable rows={contacts} />
       )}
     </>
   );

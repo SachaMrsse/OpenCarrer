@@ -3,19 +3,64 @@ import MailComposer from "nodemailer/lib/mail-composer";
 import type { VerifyResult } from "@/lib/integrations/types";
 import type { DraftInput } from "./imap";
 
-// Gmail through Google OAuth 2.0: no app password needed. Scope gmail.compose lets CarIn
-// create drafts and send the emails the user clicks "Envoyer" on; it cannot read the inbox.
+// Gmail through Google OAuth 2.0: no app password needed. Scope gmail.compose lets Robin create
+// drafts and send the emails the user clicks "Envoyer" on; gmail.readonly lets the Boîte mail page
+// list replies, filtered to the user's own contacts and companies (see gmail-inbox.ts).
 //
-// Each self-hosted instance creates its own OAuth client in Google Cloud
-// (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET): see docs/integrations.md.
+// Each self-hosted instance creates its own OAuth client in Google Cloud. Its id and secret come
+// from .env.local (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET) or, pasted in Key & Connect by the
+// instance owner, from the database (secret encrypted). See docs/integrations.md.
 
 const AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN = "https://oauth2.googleapis.com/token";
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
-export const GOOGLE_SCOPES = "https://www.googleapis.com/auth/gmail.compose";
+// compose: drafts and sends. readonly: lets the Boîte mail page show replies from your contacts.
+const GOOGLE_SCOPES = "https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/gmail.readonly";
 
-export function googleConfigured() {
-  return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+export interface GoogleClient {
+  id: string;
+  secret: string;
+}
+
+/** Credential row holding the OAuth client pasted in Key & Connect (owner's row). */
+export const GOOGLE_CLIENT_PROVIDER = "google_client";
+
+/** The OAuth client of this Robin: .env.local first, then the one the owner pasted. */
+async function googleClient(): Promise<GoogleClient | null> {
+  const id = process.env.GOOGLE_CLIENT_ID?.trim();
+  const secret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+  if (id && secret) return { id, secret };
+  const [{ db, schema }, { getOwnerId }, { decryptSecret }, { and, eq }] = await Promise.all([
+    import("@/lib/db"),
+    import("@/lib/auth/owner"),
+    import("@/lib/crypto"),
+    import("drizzle-orm"),
+  ]);
+  const owner = await getOwnerId();
+  if (!owner) return null;
+  const ic = schema.integrationCredentials;
+  const [row] = await db
+    .select({ secret: ic.encryptedSecret, config: ic.config })
+    .from(ic)
+    .where(and(eq(ic.userId, owner), eq(ic.provider, GOOGLE_CLIENT_PROVIDER)))
+    .limit(1);
+  const clientId = (row?.config as { clientId?: string } | null)?.clientId;
+  if (!row?.secret || !clientId) return null;
+  try {
+    return { id: clientId, secret: decryptSecret(row.secret) };
+  } catch {
+    return null;
+  }
+}
+
+export async function googleConfigured() {
+  return Boolean(await googleClient());
+}
+
+async function requireClient() {
+  const client = await googleClient();
+  if (!client) throw new Error("Connexion Google non configurée : colle l'ID client et le secret dans Key & Connect.");
+  return client;
 }
 
 export function googleRedirectUri() {
@@ -23,9 +68,10 @@ export function googleRedirectUri() {
   return `${base.replace(/\/$/, "")}/api/oauth/google/callback`;
 }
 
-export function googleAuthUrl(state: string) {
+export async function googleAuthUrl(state: string) {
+  const client = await requireClient();
   const p = new URLSearchParams({
-    client_id: process.env.GOOGLE_CLIENT_ID ?? "",
+    client_id: client.id,
     response_type: "code",
     redirect_uri: googleRedirectUri(),
     scope: GOOGLE_SCOPES,
@@ -38,6 +84,43 @@ export function googleAuthUrl(state: string) {
   return `${AUTH}?${p}`;
 }
 
+export type GooglePreflight = "ok" | "redirect_uri_mismatch" | "invalid_client" | "unknown";
+
+/**
+ * Ask Google, before sending the user there, whether this client accepts our redirect URI.
+ * Google answers a bad request with a 302 to /signin/oauth/error?authError=<base64 proto>
+ * whose bytes contain the error code; a good one goes to the account chooser.
+ */
+export async function googlePreflight(): Promise<GooglePreflight> {
+  // Google rolls out client changes server by server for a while: only report a mismatch
+  // that several tries agree on, so a half-propagated fix is not blocked here.
+  let last: GooglePreflight = "unknown";
+  for (let i = 0; i < 3; i++) {
+    last = await preflightOnce();
+    if (last === "ok" || last === "unknown") return last;
+  }
+  return last;
+}
+
+async function preflightOnce(): Promise<GooglePreflight> {
+  try {
+    const res = await fetch(await googleAuthUrl("preflight"), {
+      redirect: "manual",
+      signal: AbortSignal.timeout(8_000),
+    });
+    const loc = res.headers.get("location") ?? "";
+    if (!loc.includes("/oauth/error")) return res.status >= 300 && res.status < 400 ? "ok" : "unknown";
+    const code = new URL(loc).searchParams.get("authError") ?? "";
+    const text = Buffer.from(code.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("latin1");
+    if (text.includes("redirect_uri_mismatch")) return "redirect_uri_mismatch";
+    if (/invalid_client|deleted_client|unauthorized_client/.test(text)) return "invalid_client";
+    return "unknown";
+  } catch {
+    // Offline or Google slow: let the real flow show what happens.
+    return "unknown";
+  }
+}
+
 interface TokenResponse {
   access_token: string;
   refresh_token?: string;
@@ -46,12 +129,13 @@ interface TokenResponse {
 }
 
 async function tokenRequest(params: Record<string, string>): Promise<TokenResponse> {
+  const client = await requireClient();
   const res = await fetch(TOKEN, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
-      client_id: process.env.GOOGLE_CLIENT_ID ?? "",
-      client_secret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+      client_id: client.id,
+      client_secret: client.secret,
       ...params,
     }),
     signal: AbortSignal.timeout(15_000),
@@ -100,8 +184,17 @@ async function raw(d: DraftInput & { from?: string }) {
   }).compile();
   // Keep the Bcc line: Gmail uses it to deliver the hidden copy, then removes it.
   node.keepBcc = true;
-  return (await node.build()).toString("base64url");
+  const encoded = (await node.build()).toString("base64url");
+  // Gmail's simple endpoint refuses large bodies: say so clearly instead of a raw 413.
+  if (encoded.length > GMAIL_MAX_RAW)
+    throw new Error(
+      `Mail trop lourd pour Gmail (${(encoded.length / 1024 / 1024).toFixed(1)} Mo avec les pièces jointes, 4,5 Mo maximum). Compresse ton CV ou retire une pièce jointe dans Paramètres > Message.`,
+    );
+  return encoded;
 }
+
+/** Encoded size above which Gmail's simple (non-upload) endpoint may refuse the message. */
+const GMAIL_MAX_RAW = 4.5 * 1024 * 1024;
 
 export async function createGmailDraft(accessToken: string, d: DraftInput) {
   await gmail(accessToken, "/drafts", { message: { raw: await raw(d) } });

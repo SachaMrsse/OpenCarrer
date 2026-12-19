@@ -6,9 +6,9 @@ import { deleteStoredFile, saveFile } from "@/lib/storage";
 import { resumeLanguage } from "./resume-language";
 
 const { resumes } = schema;
-export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
+const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 
-export async function extractPdfText(data: Buffer): Promise<string> {
+async function extractPdfText(data: Buffer): Promise<string> {
   const pdf = await getDocumentProxy(new Uint8Array(data));
   const { text } = await extractText(pdf, { mergePages: true });
   // Postgres text rejects NUL characters, which some PDFs contain.
@@ -61,11 +61,6 @@ export function listResumes(userId: string, kind: DocumentKind = "cv") {
     .from(resumes)
     .where(and(eq(resumes.userId, userId), eq(resumes.kind, kind)))
     .orderBy(desc(resumes.createdAt));
-}
-
-export async function getDefaultResume(userId: string) {
-  const all = await listResumes(userId);
-  return all.find((r) => r.isDefault) ?? all[0] ?? null;
 }
 
 export async function setDefaultResume(userId: string, id: string) {

@@ -3,7 +3,7 @@
 Requirements: Node.js 22+, pnpm, PostgreSQL 15+ (local install or Docker).
 
 ```bash
-git clone https://github.com/SachaMrsse/OpenCarrer.git career-os
+git clone https://github.com/SachaMrsse/Robin.git robin
 cd career-os
 pnpm install
 cp .env.example .env.local
@@ -25,7 +25,7 @@ pnpm dev          # http://localhost:3000
 Create your account on the login page ("Premier lancement ? Créer un compte"), then set `ALLOW_SIGNUP=false`
 and restart to close sign-ups.
 
-Add your API keys in **Paramètres > Connexions**. None is required to start.
+Add your API keys in **Paramètres > Key & Connect**. None is required to start.
 
 ## Useful commands
 

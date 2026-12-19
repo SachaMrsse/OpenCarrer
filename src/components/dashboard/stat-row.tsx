@@ -1,14 +1,39 @@
 import { Card } from "@/components/ui/card";
 import type { DashboardStats } from "@/lib/stats/funnel";
-import { cn, formatPercent } from "@/lib/utils";
+import { formatPercent } from "@/lib/utils";
 
 type Tone = "primary" | "success" | "danger" | "neutral";
-const BAR: Record<Tone, string> = {
-  primary: "bg-primary",
-  success: "bg-success",
-  danger: "bg-danger",
-  neutral: "bg-neutral",
+const INK: Record<Tone, string> = {
+  primary: "var(--primary)",
+  success: "var(--success)",
+  danger: "var(--danger)",
+  neutral: "var(--neutral)",
 };
+
+const CELLS = 40;
+
+/**
+ * A share drawn as a row of pixels: each pixel is 2.5 %, the last one is printed
+ * smaller when the share falls between two pixels. Pixels keep a fixed size at any width.
+ */
+export function DotMeter({ share, tone }: { share: number | null; tone: Tone }) {
+  const filled = Math.max(0, Math.min(1, share ?? 0)) * CELLS;
+  return (
+    <div className="flex h-[5px] items-center justify-between" aria-hidden>
+      {Array.from({ length: CELLS }, (_, i) => {
+        const part = Math.max(0, Math.min(1, filled - i));
+        const px = part > 0 ? Math.round(2 + 3 * Math.sqrt(part)) : 2;
+        return (
+          <span
+            key={i}
+            className="block shrink-0"
+            style={{ width: px, height: px, background: part > 0 ? INK[tone] : "var(--border)" }}
+          />
+        );
+      })}
+    </div>
+  );
+}
 
 /** One key figure: the count, and its share of a base (e.g. interviews out of sent). */
 function StatCard({
@@ -28,11 +53,11 @@ function StatCard({
     <Card className="p-4">
       <p className="text-xs text-muted-foreground">{label}</p>
       <div className="mt-2 flex items-baseline justify-between gap-2">
-        <span className="text-2xl font-semibold tabular-nums tracking-tight">{value}</span>
+        <span className="font-display text-4xl leading-none tabular-nums">{value}</span>
         <span className="text-xs tabular-nums text-muted-foreground">{formatPercent(share)}</span>
       </div>
-      <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
-        <div className={cn("h-full rounded-full", BAR[tone])} style={{ width: `${Math.round((share ?? 0) * 100)}%` }} />
+      <div className="mt-3">
+        <DotMeter share={share} tone={tone} />
       </div>
       <p className="mt-2 text-[11px] text-muted-foreground">{of}</p>
     </Card>

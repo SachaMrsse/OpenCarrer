@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { STATUS_LABELS, STATUS_ORDER } from "@/lib/stats/labels";
 import type { Status } from "@/lib/stats/funnel";
 import { laneOf } from "@/lib/stats/pipeline";
@@ -13,30 +13,53 @@ export function StatusSelect({
   status,
   action,
   className,
+  quiet = false,
 }: {
+  quiet?: boolean;
   id: string;
   status: Status;
-  action: (id: string, status: Status) => Promise<void>;
+  action: (id: string, status: Status) => Promise<string | null | void>;
   className?: string;
 }) {
   const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   return (
-    <select
-      aria-label="Statut"
-      defaultValue={status}
-      disabled={pending}
-      onChange={(e) => start(() => action(id, e.target.value as Status))}
-      className={cn(
-        "ui-select h-7 appearance-none rounded-md border bg-surface pr-7 pl-2 text-xs disabled:opacity-50",
-        LANE_TONE[laneOf(status)].field,
-        className,
+    <>
+      <select
+        aria-label="Statut"
+        defaultValue={status}
+        disabled={pending}
+        onChange={(e) => {
+          const select = e.currentTarget;
+          const next = e.target.value as Status;
+          start(async () => {
+            const refused = await action(id, next);
+            setError(refused || null);
+            if (refused) select.value = status;
+          });
+        }}
+        className={cn(
+          quiet
+            ? // Reads as a plain label; the chevron shows it can be changed.
+              "ui-select -ml-1 h-6 w-fit appearance-none rounded-sm border-0 bg-transparent pr-6 pl-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+            : cn(
+                "ui-select h-7 appearance-none rounded-md border bg-surface pr-7 pl-2 text-xs disabled:opacity-50",
+                LANE_TONE[laneOf(status)].field,
+              ),
+          className,
+        )}
+      >
+        {STATUS_ORDER.map((s) => (
+          <option key={s} value={s}>
+            {STATUS_LABELS[s]}
+          </option>
+        ))}
+      </select>
+      {error && (
+        <span role="alert" className="block text-xs text-danger">
+          {error}
+        </span>
       )}
-    >
-      {STATUS_ORDER.map((s) => (
-        <option key={s} value={s}>
-          {STATUS_LABELS[s]}
-        </option>
-      ))}
-    </select>
+    </>
   );
 }

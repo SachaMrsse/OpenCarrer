@@ -94,7 +94,7 @@ export function ImportPanel({
   }
 
   return (
-    <div className="rounded-lg border border-border bg-surface p-5">
+    <div className="rounded-2xl bg-surface p-5 ring-1 ring-border/60">
       {!analysis && compact && (
         <Button type="button" variant="ink" disabled={pending} onClick={() => inputRef.current?.click()}>
           <Upload className="size-4" strokeWidth={1.75} />
@@ -126,7 +126,7 @@ export function ImportPanel({
           </span>
           <span className="text-xs text-muted-foreground">
             {mode === "spontaneous"
-              ? "Ta liste d'entreprises cibles (.xlsx ou .csv). CarIn garde l'entreprise, le site, le décideur, son email et la ville, et ignore le reste."
+              ? "Ta liste d'entreprises cibles (.xlsx ou .csv). Robin garde l'entreprise, le site, le décideur, son email et la ville, et ignore le reste."
               : ".xlsx ou .csv, 5 Mo max. La première ligne doit contenir les noms de colonnes."}
           </span>
         </button>

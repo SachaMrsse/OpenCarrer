@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { FlowDiagram } from "@/components/dashboard/flow-diagram";
 import { DashboardFilters } from "@/components/dashboard/filters";
+import { JobTitle } from "@/components/applications/job-title";
 import { Onboarding } from "@/components/dashboard/onboarding";
 import { Today } from "@/components/dashboard/today";
 import { StatRow } from "@/components/dashboard/stat-row";
-import { PageHeader } from "@/components/layout/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireUser } from "@/lib/auth/session";
 import { sweepNoResponse } from "@/lib/data/applications";
@@ -46,15 +46,16 @@ export default async function DashboardPage({
 
   return (
     <>
-      <PageHeader
-        eyebrow="Tableau de bord"
-        title="Ta recherche en un coup d'œil"
-        description="Chaque flux part de tes vraies candidatures : clique sur une étape pour voir les entreprises."
-        actions={<DashboardFilters period={period} kind={kind} />}
-      />
-
+      {!demo && <Today a={today} name={user.name || "toi"} />}
       {!onboardingDone && <Onboarding steps={steps} />}
-      {!demo && <Today a={today} />}
+
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow mb-1.5">Tableau de bord</p>
+          <h2 className="font-display text-3xl">Ta recherche en chiffres</h2>
+        </div>
+        <DashboardFilters period={period} kind={kind} />
+      </div>
 
       {demo && (
         <div className="mb-8 flex items-center justify-between rounded-md bg-warning/10 px-4 py-2.5 text-sm">
@@ -108,7 +109,7 @@ export default async function DashboardPage({
                 <List
                   rows={toFinish.map((a) => ({
                     id: a.id,
-                    main: a.title,
+                    main: <JobTitle title={a.title} />,
                     sub: a.company,
                     meta: STATUS_LABELS[a.status],
                   }))}
@@ -122,7 +123,7 @@ export default async function DashboardPage({
                 <List
                   rows={apps.slice(0, 6).map((a) => ({
                     id: a.id,
-                    main: a.title,
+                    main: <JobTitle title={a.title} />,
                     sub: a.company,
                     meta: `${STATUS_LABELS[a.status]} · ${formatDate(a.date)}`,
                   }))}
@@ -141,12 +142,12 @@ function List({
   rows,
   empty,
 }: {
-  rows: { id: string; main: string; sub: string | null; meta: string }[];
+  rows: { id: string; main: React.ReactNode; sub: string | null; meta: string }[];
   empty: string;
 }) {
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
-    <ul className="divide-y divide-border">
+    <ul className="divide-y divide-dotted divide-border">
       {rows.map((r) => (
         <li key={r.id} className="flex items-center justify-between gap-4 py-2 text-sm">
           <span className="min-w-0 truncate">
@@ -162,13 +163,12 @@ function List({
 
 function EmptyState({ hasDemo }: { hasDemo: boolean }) {
   return (
-    <div className="flex flex-col items-start gap-4 rounded-lg border border-dashed border-border p-8">
+    <div className="flex flex-col items-start gap-4 rounded-3xl bg-muted/50 p-8">
       <div>
         <p className="text-sm font-medium">Aucune candidature sur cette période</p>
         <p className="mt-1 max-w-md text-sm text-muted-foreground">
-          Les statistiques et le diagramme se construisent uniquement à partir de tes vraies données. L&apos;ajout de
-          candidatures arrive en Phase 2. En attendant, tu peux charger un jeu de démonstration clairement identifié
-          pour voir le rendu.
+          Les statistiques et le diagramme se construisent uniquement à partir de tes vraies données. Ajoute ou importe
+          tes candidatures, ou charge un jeu de démonstration clairement identifié pour voir le rendu.
         </p>
       </div>
       <div className="flex gap-2">

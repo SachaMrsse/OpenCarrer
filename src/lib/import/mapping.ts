@@ -184,7 +184,7 @@ export function companyDomainFromEmail(email: string | null): string | null {
   return d && !GENERIC_DOMAINS.has(d) ? d : null;
 }
 
-export function normalizeEmail(input: string | null | undefined): string | null {
+function normalizeEmail(input: string | null | undefined): string | null {
   const s =
     input
       ?.trim()
@@ -218,7 +218,7 @@ export interface ImportRow {
   target: string | null;
   priority: string | null;
   score: number | null;
-  /** CarIn email status read from a reliability column ("Probable" -> guessed). */
+  /** Robin email status read from a reliability column ("Probable" -> guessed). */
   emailStatus: string | null;
   description: string | null;
   /** Notes of the row (about the person when there is one). */
@@ -280,14 +280,14 @@ export interface KnownData {
   linkedins: Set<string>;
   /** normalizeName(fullName) + "|" + normalizeName(company) */
   nameCompany: Set<string>;
-  /** normalizeName(company name) and company domains already in CarIn. */
+  /** normalizeName(company name) and company domains already in Robin. */
   companies?: Set<string>;
 }
 
 export type RowVerdict =
   { status: "new" } | { status: "duplicate"; reason: string } | { status: "invalid"; reason: string };
 
-/** Classifies each row against what is already in CarIn and earlier rows of the same file. */
+/** Classifies each row against what is already in Robin and earlier rows of the same file. */
 export function classifyRows(rows: ImportRow[], known: KnownData, opts: { companyOnly?: boolean } = {}): RowVerdict[] {
   const seen: KnownData = {
     emails: new Set(known.emails),

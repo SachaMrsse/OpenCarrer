@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "agent_runs_one_batch_idx" ON "agent_runs" USING btree ("user_id") WHERE "agent_runs"."agent_id" = 'carin-batch' and "agent_runs"."status" = 'running';

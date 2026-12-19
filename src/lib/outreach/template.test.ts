@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { composeEmail, DEFAULT_SETTINGS, firstName, parseHook, pickLanguage, render } from "./template";
+import {
+  composeEmail,
+  DEFAULT_SETTINGS,
+  firstName,
+  parseHook,
+  applicationSubject,
+  pickLanguage,
+  render,
+} from "./template";
 
 describe("outreach template", () => {
   it("fills placeholders and tidies empty ones", () => {
@@ -29,11 +37,34 @@ describe("outreach template", () => {
     expect(firstName("contact@aquiti.fr")).toBe("");
   });
   it("reads the AI hook and drops long dashes", () => {
-    expect(parseHook('ok {"objet": "Après la Série B", "accroche": "Vous ouvrez Paris — bravo."}')).toEqual({
+    expect(
+      parseHook('ok {"objet": "Après la Série B", "accroche": "Vous ouvrez Paris — bravo.", "interet": "Le produit."}'),
+    ).toEqual({
       objet: "Après la Série B",
       accroche: "Vous ouvrez Paris, bravo.",
+      interet: "Le produit.",
+      domaine: "",
     });
-    expect(parseHook("rien")).toEqual({ objet: "", accroche: "" });
+    expect(parseHook("rien")).toEqual({ objet: "", accroche: "", interet: "" });
+  });
+  it("builds the subject recruiters expect", () => {
+    expect(applicationSubject("fr", { type: "stage", field: "Venture capital", name: "Jane Doe" })).toBe(
+      "Candidature spontanée | Stage Venture capital | Jane Doe",
+    );
+    expect(applicationSubject("en", { type: "stage", field: "Go-to-Market", name: "Jane" })).toBe(
+      "Spontaneous application | Internship Go-to-Market | Jane",
+    );
+  });
+  it("puts what the user is looking for at the end", () => {
+    const { body } = composeEmail(DEFAULT_SETTINGS.fr, {
+      prenom: "Tim",
+      accroche: "Votre levée m'a marqué.",
+      interet: "",
+      presentation: "Je suis Jane.",
+      recherche: "un stage de 6 mois",
+    });
+    expect(body).toContain("Votre levée m'a marqué.\n\nJe suis Jane.");
+    expect(body).toContain("Je recherche actuellement un stage de 6 mois.");
   });
 });
 

@@ -12,7 +12,7 @@ import { buildSystemPrompt, buildUserPrompt, parseEmail, type Language } from ".
 
 const { emailDrafts, contacts, profiles, applications, applicationEvents, user: users } = schema;
 
-/** Writes a personalized email with the configured AI and stores it as a CarIn draft. */
+/** Writes a personalized email with the configured AI and stores it as a Robin draft. */
 export async function generateOutreachEmail(
   userId: string,
   companyId: string,
@@ -22,7 +22,7 @@ export async function generateOutreachEmail(
   const company = await getCompany(userId, companyId);
   if (!company) throw new Error("Entreprise introuvable.");
   const ai = await resolveAI(userId);
-  if (!ai) throw new MissingIntegrationError("Connecte une IA dans Paramètres > Connexions.");
+  if (!ai) throw new MissingIntegrationError("Connecte une IA dans Key & Connect.");
 
   const [[profile], [me], resume] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.userId, userId)),
@@ -97,7 +97,7 @@ export async function deleteDraft(userId: string, id: string) {
 }
 
 /** The CV in the email's language plus every document marked as an attachment (recommendation letter). */
-export async function outreachAttachments(userId: string, resumeId: string | null, language: "fr" | "en") {
+async function outreachAttachments(userId: string, resumeId: string | null, language: "fr" | "en") {
   const [cv] = resumeId
     ? await db
         .select()
@@ -126,7 +126,8 @@ async function linkApplication(
         and(
           eq(applications.userId, userId),
           eq(applications.companyId, draft.companyId),
-          eq(applications.kind, "spontaneous"),
+          // Any live application at this company: one company, one application in process.
+          notInArray(applications.status, ["rejected", "withdrawn", "no_response"]),
         ),
       )
       .limit(1);
@@ -231,7 +232,10 @@ export async function sendOutreachDraft(userId: string, id: string) {
         const applicationId = await linkApplication(tx, userId, draft, "applied");
         await tx.update(emailDrafts).set({ applicationId }).where(eq(emailDrafts.id, draft.id));
       })
-      .catch(() => undefined);
+      .catch((err) => {
+        // The mail is out; the batch also checks sent drafts, so it is never sent again.
+        console.error("[outreach] sent, but recording the application failed", draft.id, err);
+      });
     return { attached: attachments.length, bcc };
   } catch (err) {
     // Once the mail is out, the draft stays locked ("sending" at worst): never sendable again.

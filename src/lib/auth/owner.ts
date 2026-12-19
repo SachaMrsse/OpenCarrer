@@ -16,7 +16,7 @@ export const getOwnerId = cache(async (): Promise<string | null> => {
   return first?.id ?? null;
 });
 
-export async function hasAnyUser(): Promise<boolean> {
+async function hasAnyUser(): Promise<boolean> {
   const [{ n }] = await db.select({ n: count() }).from(schema.user);
   return n > 0;
 }

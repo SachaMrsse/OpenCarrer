@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { followUpDate, matchesFilters, pickDecisionMaker, roleRank } from "./targets";
+import { followUpDate, matchesFilters, pickDecisionMaker, roleRank, stageOf } from "./targets";
 
 const c = (o: Partial<Parameters<typeof pickDecisionMaker>[0][number]>) => ({
   fullName: "X Y",
@@ -51,5 +51,25 @@ describe("targets", () => {
     expect(matchesFilters(t, { tier: "reconnue" })).toBe(false);
     expect(matchesFilters(t, { mail: "without" })).toBe(false);
     expect(matchesFilters({ ...t, tier: null }, { tier: "none" })).toBe(true);
+  });
+});
+
+describe("stageOf", () => {
+  const c = {
+    fullName: "Tim P",
+    title: null,
+    email: null,
+    emailStatus: "unknown",
+    linkedinUrl: null,
+    confidence: null,
+  };
+  it("follows the flow", () => {
+    expect(stageOf({ people: 0, contact: null, application: null })).toBe("find");
+    expect(stageOf({ people: 1, contact: c, application: null })).toBe("people");
+    expect(stageOf({ people: 1, contact: { ...c, email: "t@x.fr", emailStatus: "guessed" }, application: null })).toBe(
+      "ready",
+    );
+    expect(stageOf({ people: 1, contact: c, application: { status: "applied" } })).toBe("sent");
+    expect(stageOf({ people: 1, contact: c, application: { status: "preparing" } })).toBe("people");
   });
 });

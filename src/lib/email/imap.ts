@@ -5,7 +5,7 @@ import MailComposer from "nodemailer/lib/mail-composer";
 import type { VerifyResult } from "@/lib/integrations/types";
 
 // Email via IMAP + app password: works with Gmail, Outlook, iCloud, Fastmail...
-// CarIn only creates DRAFTS (IMAP APPEND to the Drafts folder) and reads
+// Robin only creates DRAFTS (IMAP APPEND to the Drafts folder) and reads
 // the inbox to detect replies. It never sends: you send from your mail app.
 
 export interface EmailConnection {
@@ -91,7 +91,7 @@ export async function verifyEmail(conn: EmailConnection): Promise<VerifyResult> 
       return {
         status: "requires_authorization",
         message:
-          "Microsoft refuse les mots de passe en IMAP depuis septembre 2024 (Outlook, Hotmail et la plupart des adresses d'école). Il faut une connexion OAuth, pas encore disponible dans CarIn : utilise une adresse Gmail en attendant.",
+          "Microsoft refuse les mots de passe en IMAP depuis septembre 2024 (Outlook, Hotmail et la plupart des adresses d'école). Il faut une connexion OAuth, pas encore disponible dans Robin : utilise une adresse Gmail en attendant.",
       };
     }
     if (e.authenticationFailed) {
@@ -148,7 +148,7 @@ const SMTP_SERVERS: Record<string, { host: string; port: number }> = {
 };
 
 /** SMTP server next to an IMAP one: imap.gmail.com -> smtp.gmail.com:465; otherwise the same host on 587 (STARTTLS). */
-export function smtpFor(imapHost: string): { host: string; port: number } {
+function smtpFor(imapHost: string): { host: string; port: number } {
   const h = imapHost.trim().toLowerCase();
   if (SMTP_SERVERS[h]) return SMTP_SERVERS[h];
   if (h.startsWith("imap.")) return { host: h.replace(/^imap\./, "smtp."), port: 465 };

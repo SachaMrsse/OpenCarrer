@@ -24,11 +24,11 @@ export function DraftEditor({ d }: { d: DraftItem }) {
   const [deleting, start] = useTransition();
   const inMailbox = d.status === "in_mailbox";
   return (
-    <form action={action} className="space-y-3 rounded-lg border border-border p-4">
+    <form action={action} className="space-y-3 rounded-2xl p-4 ring-1 ring-border/60">
       <input type="hidden" name="id" value={d.id} />
       <input type="hidden" name="companyId" value={d.companyId} />
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        {inMailbox ? <Badge tone="success">Dans ta boîte ({d.folder})</Badge> : <Badge>Brouillon CarIn</Badge>}
+        {inMailbox ? <Badge tone="success">Dans ta boîte ({d.folder})</Badge> : <Badge>Brouillon Robin</Badge>}
         {d.generatedBy && <span>Rédigé par {d.generatedBy}</span>}
       </div>
       <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
@@ -78,7 +78,7 @@ export function DraftEditor({ d }: { d: DraftItem }) {
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        CarIn n&apos;envoie jamais rien : relis le brouillon dans ta boîte mail, envoie-le, puis passe la candidature en
+        Robin n&apos;envoie jamais rien : relis le brouillon dans ta boîte mail, envoie-le, puis passe la candidature en
         « Envoyée ».
       </p>
     </form>

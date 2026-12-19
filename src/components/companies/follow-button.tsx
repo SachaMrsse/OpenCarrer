@@ -1,8 +1,8 @@
 "use client";
 
-import { Star } from "lucide-react";
 import { useTransition } from "react";
 import { toggleFollowAction } from "@/app/(app)/companies/actions";
+import { PixelRobin } from "@/components/brand/pixel-robin";
 import { cn } from "@/lib/utils";
 
 export function FollowButton({ id, following, withLabel }: { id: string; following: boolean; withLabel?: boolean }) {
@@ -17,10 +17,10 @@ export function FollowButton({ id, following, withLabel }: { id: string; followi
       className={cn(
         "inline-flex items-center gap-1.5 rounded-md text-sm transition-colors disabled:opacity-50",
         withLabel && "h-8 border border-border px-3 hover:bg-muted",
-        following ? "text-warning" : "text-muted-foreground hover:text-foreground",
+        "text-primary hover:opacity-80",
       )}
     >
-      <Star className={cn("size-4", following && "fill-current")} />
+      <PixelRobin className="h-4 w-auto" filled={following} breast="#f7c9a3" />
       {withLabel && (following ? "Suivie" : "Suivre")}
     </button>
   );

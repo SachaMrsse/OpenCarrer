@@ -1,11 +1,11 @@
 "use server";
 
+import { enrichCompany, updateCompany } from "@/lib/outreach/company-enrich";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { attempt, type ActionResult } from "@/lib/action-result";
 import { requireUser } from "@/lib/auth/session";
-import { deleteCompany, setCompanyWebsite, setFollow, updateCompanyNotes, upsertCompany } from "@/lib/data/companies";
+import { setCompanyWebsite, setCore, setFollow, updateCompanyNotes, upsertCompany } from "@/lib/data/companies";
 import { addManualContact, deleteContact, findCompanyContacts, verifyContactEmail } from "@/lib/outreach/contacts";
 import { deleteDraft, generateOutreachEmail, saveDraftToMailbox, updateDraft } from "@/lib/outreach/email";
 import { analyzeCompany } from "@/lib/outreach/intel";
@@ -43,11 +43,10 @@ export async function toggleFollowAction(id: string, follow: boolean) {
   refresh(id);
 }
 
-export async function deleteCompanyAction(id: string) {
+export async function toggleCoreAction(id: string, core: boolean) {
   const user = await requireUser();
-  await deleteCompany(user.id, uuid.parse(id));
-  refresh();
-  redirect("/companies");
+  await setCore(user.id, uuid.parse(id), core);
+  refresh(id);
 }
 
 export async function saveNotesAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
@@ -74,9 +73,14 @@ export async function findContactsAction(_prev: ActionResult, form: FormData): P
   return attempt(async () => {
     const r = await findCompanyContacts(user.id, id);
     refresh(id);
-    if (r.found === 0) return "Aucun décideur trouvé chez Hunter (recherche non facturée).";
-    const via = r.linkedinFound ? `, dont ${r.linkedinFound} trouvés sur LinkedIn` : "";
-    return `${r.created} nouveaux contacts${via}, ${r.known} déjà connus (${r.creditsUsed} crédit${r.creditsUsed > 1 ? "s" : ""} Hunter${r.exaSearches ? ", 1 recherche Exa" : ""}).${r.fromPattern ? ` ${r.fromPattern} adresse${r.fromPattern > 1 ? "s" : ""} déduite${r.fromPattern > 1 ? "s" : ""} du format de l'entreprise.` : ""}`;
+    if (r.created === 0 && r.known === 0 && r.fromPattern === 0) return "Aucune personne trouvée pour l'instant.";
+    const parts = [
+      r.created && `${r.created} nouvelle${r.created > 1 ? "s" : ""} personne${r.created > 1 ? "s" : ""}`,
+      r.fromPattern &&
+        `${r.fromPattern} email${r.fromPattern > 1 ? "s" : ""} déduit${r.fromPattern > 1 ? "s" : ""} du format`,
+      r.creditsUsed && `${r.creditsUsed} crédit Hunter utilisé`,
+    ].filter(Boolean);
+    return parts.length ? `${parts.join(", ")}.` : "Rien de nouveau, tout était déjà connu.";
   });
 }
 
@@ -185,4 +189,43 @@ export async function setWebsiteAction(_prev: ActionResult, form: FormData): Pro
     refresh(id);
     return "Site web enregistré.";
   });
+}
+
+const CompanySchema = z.object({
+  id: z.uuid(),
+  name: z.string().trim().min(1).max(200),
+  website: z.string().trim().max(300),
+  sector: z.string().trim().max(200),
+  location: z.string().trim().max(200),
+  tier: z.string().trim().max(40),
+  priority: z.enum(["", "A", "B", "C"]),
+  notes: z.string().max(5000),
+});
+
+export async function updateCompanyAction(
+  input: z.input<typeof CompanySchema>,
+): Promise<{ ok: boolean; message: string }> {
+  const user = await requireUser();
+  const p = CompanySchema.safeParse(input);
+  if (!p.success) return { ok: false, message: "Nom requis." };
+  try {
+    const { id, ...v } = p.data;
+    await updateCompany(user.id, id, v);
+    for (const path of ["/companies", `/companies/${id}`, "/spontaneous"]) revalidatePath(path);
+    return { ok: true, message: "Enregistré." };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "Erreur." };
+  }
+}
+
+export async function enrichCompanyAction(id: string): Promise<{ ok: boolean; message: string }> {
+  const user = await requireUser();
+  try {
+    const r = await enrichCompany(user.id, z.uuid().parse(id));
+    for (const path of ["/companies", `/companies/${id}`, "/spontaneous", "/contacts"]) revalidatePath(path);
+    const parts = [r.done.length ? `Ajouté : ${r.done.join(", ")}` : "", r.notes.join(", ")].filter(Boolean);
+    return { ok: r.done.length > 0, message: parts.join(". ") || "Rien de nouveau." };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "Erreur." };
+  }
 }

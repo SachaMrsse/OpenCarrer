@@ -70,7 +70,7 @@ const STATUS_WORDS: [string, Status][] = [
 
 const TERMINAL: Status[] = ["rejected", "no_response", "withdrawn", "accepted"];
 
-/** Maps a free-text status ("Envoyé", "Refus", "Entretien") to a CarIn status. */
+/** Maps a free-text status ("Envoyé", "Refus", "Entretien") to a Robin status. */
 export function mapStatus(raw: string): Status {
   const s = normalizeHeader(raw);
   if (!s) return "saved";
@@ -86,7 +86,7 @@ export function mapStatus(raw: string): Status {
   return contains?.[1] ?? "saved";
 }
 
-export function mapKind(raw: string): "job" | "spontaneous" {
+function mapKind(raw: string): "job" | "spontaneous" {
   return /spontan/i.test(raw) ? "spontaneous" : "job";
 }
 

@@ -1,8 +1,9 @@
-// CarIn domain tables. Every row belongs to one user (user_id), which keeps
+// Robin domain tables. Every row belongs to one user (user_id), which keeps
 // the schema multi-user ready. Authorization is enforced in the server layer.
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -74,6 +75,8 @@ export const profiles = pgTable("profiles", {
     .notNull()
     .default(sql`'{}'::text[]`),
   phone: text("phone"),
+  // How to reach that number: "mobile" (calls/SMS) or "whatsapp".
+  phoneKind: text("phone_kind").notNull().default("mobile"),
   professionalEmail: text("professional_email"),
   linkedinUrl: text("linkedin_url"),
   websiteUrl: text("website_url"),
@@ -85,7 +88,18 @@ export const profiles = pgTable("profiles", {
     .array()
     .notNull()
     .default(sql`'{}'::text[]`),
+  // What the user is looking for, written at the end of every email. `availability` is the
+  // sentence built from the parts below (kept as text so old profiles keep working).
   availability: text("availability"),
+  searchType: text("search_type"),
+  searchDetail: text("search_detail"),
+  searchStart: text("search_start"), // "YYYY-MM"
+  searchDuration: text("search_duration"),
+  // Which ways to be reached go in the email signature: phone, email, linkedin, website.
+  signatureFields: text("signature_fields")
+    .array()
+    .notNull()
+    .default(sql`'{phone,linkedin}'::text[]`),
   skills: text("skills")
     .array()
     .notNull()
@@ -188,6 +202,8 @@ export const companies = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     isFavorite: boolean("is_favorite").notNull().default(false),
+    // "Cœur": a company worth a paid Hunter lookup (the monthly quota is small).
+    isCore: boolean("is_core").notNull().default(false),
     isDemo: boolean("is_demo").notNull().default(false),
     ...timestamps,
   },
@@ -210,6 +226,9 @@ export const contacts = pgTable(
     title: text("title"),
     linkedinUrl: text("linkedin_url"),
     email: text("email"),
+    phone: text("phone"),
+    // "mobile" (calls/SMS) or "whatsapp": decides which link the app shows.
+    phoneKind: text("phone_kind").notNull().default("mobile"),
     // unknown = still to find, provided = given by the user (import), found = seen on public
     // pages (e.g. Hunter sources), guessed = pattern-based, verified = confirmed by a check,
     // invalid = the check failed. A guessed or found email is never shown as verified.
@@ -246,6 +265,23 @@ export const applications = pgTable(
     sourceUrl: text("source_url"),
     appliedAt: timestamp("applied_at", { withTimezone: true }),
     notes: text("notes"),
+    // Monthly gross pay in euros: what was offered, and what to aim for in the negotiation.
+    salaryOffered: integer("salary_offered"),
+    salaryTarget: integer("salary_target"),
+    // Last day to apply, when the offer gives one.
+    deadline: date("deadline", { mode: "string" }),
+    // The next thing that happens ("they answer in December", "call on the 12th"), mirrored in the
+    // user's own calendar app. calendarUid is the event's id there, to update it instead of adding a twin.
+    nextStepAt: timestamp("next_step_at", { withTimezone: true }),
+    nextStepNote: text("next_step_note"),
+    calendarUid: text("calendar_uid"),
+    // Offers Robin found: how well they fit the profile (0-100), filled by the job finder.
+    matchScore: integer("match_score"),
+    // Out of the pipeline (old, closed, or merged into another application of the same company).
+    // Never deleted: the notes and history stay readable under "Archives".
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    // A duplicate at the same company: it lives on inside this application (its notes list it).
+    mergedIntoId: uuid("merged_into_id"),
     isDemo: boolean("is_demo").notNull().default(false),
     ...timestamps,
   },
@@ -288,11 +324,17 @@ export const agentRuns = pgTable(
     startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
-  (t) => [index("agent_runs_user_idx").on(t.userId, t.startedAt)],
+  (t) => [
+    index("agent_runs_user_idx").on(t.userId, t.startedAt),
+    // One background batch at a time per user: a second start is refused by the database itself.
+    uniqueIndex("agent_runs_one_batch_idx")
+      .on(t.userId)
+      .where(sql`${t.agentId} = 'carin-batch' and ${t.status} = 'running'`),
+  ],
 );
 
-// Personalized outreach emails. "draft" lives only in CarIn; "in_mailbox"
-// means it was saved to the user's Drafts folder. CarIn never sends.
+// Personalized outreach emails. "draft" lives only in Robin; "in_mailbox"
+// means it was saved to the user's Drafts folder. Robin never sends.
 export const emailDrafts = pgTable(
   "email_drafts",
   {
@@ -311,6 +353,10 @@ export const emailDrafts = pgTable(
     mailboxFolder: text("mailbox_folder"),
     savedToMailboxAt: timestamp("saved_to_mailbox_at", { withTimezone: true }),
     sentAt: timestamp("sent_at", { withTimezone: true }),
+    // Status "scheduled": Robin sends it itself at this time (best slot for the company).
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    // Why the last automatic send failed (the draft goes back to "draft").
+    lastError: text("last_error"),
     ...timestamps,
   },
   (t) => [index("email_drafts_user_company_idx").on(t.userId, t.companyId)],

@@ -3,81 +3,104 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * CarIn design tokens. Change a color here and it updates everywhere.
- * Light theme is the default; .dark overrides it.
+ * Robin design tokens. Change a color here and it updates everywhere.
+ * Palette: paper cream, forest ink, olive and sage,
+ * with the robin's orange as the only loud color. Light is the default; .dark is "forest at night".
  */
 :root {
-  --background: #f6f6f5;
-  --surface: #ffffff;
-  --muted: #efefed;
-  --foreground: #1a1a1c;
-  --muted-foreground: #6e6e76;
-  --border: #e6e6e3;
-  --ring: #2f5bd3;
+  /* Paper and ink, like a halftone print. */
+  --background: #f1efe8;
+  --surface: #faf9f5;
+  --muted: #e8e5dc;
+  --foreground: #1b1c1a;
+  --muted-foreground: #6b6a62;
+  --border: #dedad0;
+  --ring: #d65a22;
 
-  --primary: #2f5bd3;
-  --primary-foreground: #ffffff;
-  --success: #3f9a6b;
-  --warning: #d08a35;
-  --danger: #cf5c5c;
-  --neutral: #a1a1aa;
+  /* Robin orange, the one loud color (the bird's breast). */
+  --primary: #d65a22;
+  --primary-foreground: #fffaf3;
+  --success: #3f7a4a;
+  --warning: #a8741f;
+  --info: #d65a22;
+  --danger: #b4452f;
+  --neutral: #a6a59c;
 
-  /* Sankey flow colors (soft, readable on white) */
-  --flow-primary: #3b5bdb;
-  --flow-neutral: #b8bcc8;
-  --flow-success: #4fb286;
-  --flow-danger: #e07a7a;
-  --flow-warning: #e5a25a;
+  /* Halftone dots: ink on paper, and the robin's breast. */
+  --dot-ink: #1b1c1a;
+  --dot-robin: #d2602c;
 
-  /* Career tracks: soft paper tones for folder cards (bg = card, ink = cover). */
-  --track-1-bg: #ecd4d1;
-  --track-1-ink: #cf8f88;
-  --track-2-bg: #c9d0bf;
-  --track-2-ink: #8c9a74;
-  --track-3-bg: #f0e3a8;
-  --track-3-ink: #dcbd45;
-  --track-4-bg: #c4d0e2;
-  --track-4-ink: #7392c0;
-  --track-5-bg: #d9cbe6;
-  --track-5-ink: #a585c7;
-  --track-6-bg: #c4dfdf;
-  --track-6-ink: #6fb0b0;
+  /* Flow of applications: orange shades for the way in, warm for the outcomes. */
+  --flow-stage-1: #f3cba9;
+  --flow-stage-2: #eda877;
+  --flow-stage-3: #e3824a;
+  --flow-stage-4: #d65a22;
+  --flow-stage-5: #9a3c12;
+  --flow-won: #3f7a4a;
+  --flow-lost: #c8553a;
+  --flow-silent: #c3c1b8;
+  --flow-wait: #d9cfb5;
+  --flow-gave-up: #d9b896;
+
+  /* Categories: paper tones (bg = soft, ink = dot). */
+  --track-1-bg: #f0d9cc;
+  --track-1-ink: #d2602c;
+  --track-2-bg: #d9def7;
+  --track-2-ink: #2b47d9;
+  --track-3-bg: #ece2bf;
+  --track-3-ink: #b8962e;
+  --track-4-bg: #d5e0d4;
+  --track-4-ink: #3f7a4a;
+  --track-5-bg: #e5dccf;
+  --track-5-ink: #8c7458;
+  --track-6-bg: #d8dfe0;
+  --track-6-ink: #4f7f86;
 }
 
 .dark {
-  --background: #0f0f11;
-  --surface: #151518;
-  --muted: #1c1c20;
-  --foreground: #ededef;
-  --muted-foreground: #9a9aa3;
-  --border: #26262b;
-  --ring: #7d9bec;
+  /* Ink at night: cream dots on black, like the ASCII prints. */
+  --background: #0f100f;
+  --surface: #171816;
+  --muted: #22231f;
+  --foreground: #ece9e0;
+  --muted-foreground: #9d9b91;
+  --border: #2a2b27;
+  --ring: #f08a55;
 
-  --primary: #7d9bec;
-  --primary-foreground: #0f0f11;
-  --success: #6cc196;
-  --warning: #e2a75d;
-  --danger: #e58585;
-  --neutral: #6b6b74;
+  --primary: #f08a55;
+  --primary-foreground: #0f100f;
+  --success: #8cc59a;
+  --warning: #dbb36a;
+  --info: #f08a55;
+  --danger: #ee8a70;
+  --neutral: #5d5c56;
 
-  --flow-primary: #6b8cff;
-  --flow-neutral: #4a4d57;
-  --flow-success: #7ee0a8;
-  --flow-danger: #ef8f7a;
-  --flow-warning: #f2b45c;
+  --dot-ink: #ece9e0;
+  --dot-robin: #ee8450;
 
-  --track-1-bg: #2d2224;
-  --track-1-ink: #6e4646;
-  --track-2-bg: #252a20;
-  --track-2-ink: #56633f;
-  --track-3-bg: #2d2a1c;
-  --track-3-ink: #7a6a2a;
-  --track-4-bg: #1f2530;
-  --track-4-ink: #43597d;
-  --track-5-bg: #29222f;
-  --track-5-ink: #5f4a78;
-  --track-6-bg: #1d2a2a;
-  --track-6-ink: #3d6b6b;
+  --flow-stage-1: #5a2e18;
+  --flow-stage-2: #80401f;
+  --flow-stage-3: #b0582a;
+  --flow-stage-4: #f08a55;
+  --flow-stage-5: #f7b892;
+  --flow-won: #8cc59a;
+  --flow-lost: #e07a62;
+  --flow-silent: #3c3d38;
+  --flow-wait: #6e6650;
+  --flow-gave-up: #8c7558;
+
+  --track-1-bg: #34231a;
+  --track-1-ink: #ee8450;
+  --track-2-bg: #1d2340;
+  --track-2-ink: #8ea0ff;
+  --track-3-bg: #2f2a18;
+  --track-3-ink: #d2b357;
+  --track-4-bg: #1c2a20;
+  --track-4-ink: #8cc59a;
+  --track-5-bg: #2b251e;
+  --track-5-ink: #b49a78;
+  --track-6-bg: #1c2829;
+  --track-6-ink: #7fb0b6;
 }
 
 @theme inline {
@@ -92,18 +115,64 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-info: var(--info);
   --color-danger: var(--danger);
   --color-neutral: var(--neutral);
-  --font-sans: var(--font-inter);
-  --font-serif: var(--font-serif);
-  --font-mono: var(--font-geist-mono);
+  /* Soft corners: nothing sharp, nothing bubbly. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-plex-mono);
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Paper grain over everything, like the printed posters. Pure decoration, never blocks a click. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0.32;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.1 0 0 0 0 0.09 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.dark body::after {
+  mix-blend-mode: screen;
+  opacity: 0.18;
+}
+
+/* Titles: a tight grotesk, like "Halftone Effect" on the posters. */
+@utility font-display {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+}
+
+/* A dotted rule: the halftone version of a line (used instead of hard borders). */
+@utility rule-dots {
+  background-image: radial-gradient(circle, var(--border) 1px, transparent 1.2px);
+  background-size: 6px 6px;
+  background-repeat: repeat-x;
+  background-position: left center;
+  height: 6px;
+}
+
+/* Same dotted rule, drawn along the top edge of a section. */
+@utility rule-dots-top {
+  background-image: radial-gradient(circle, var(--border) 1px, transparent 1.2px);
+  background-size: 6px 6px;
+  background-repeat: repeat-x;
+  background-position: left top;
 }
 
 * {
@@ -132,23 +201,124 @@ body {
   animation: marquee 60s linear infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-marquee {
-    animation: none;
+/* Motion: short, soft, never in the way. Pages rise in, menus pop, lists arrive one by one. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pop-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* The robin's dots "print" in: a light ink pulse, once. */
+@keyframes ink {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
-/* Cards and panels float slightly above the gray page, like paper on a desk. */
+@utility animate-rise {
+  animation: rise 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@utility animate-pop {
+  animation: pop 0.16s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transform-origin: top;
+}
+@utility animate-pop-up {
+  animation: pop-up 0.16s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transform-origin: bottom;
+}
+/* Children appear one after another (first 8 only: long lists stay instant). */
+@utility stagger {
+  & > * {
+    animation: rise 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  & > *:nth-child(2) {
+    animation-delay: 30ms;
+  }
+  & > *:nth-child(3) {
+    animation-delay: 60ms;
+  }
+  & > *:nth-child(4) {
+    animation-delay: 90ms;
+  }
+  & > *:nth-child(5) {
+    animation-delay: 120ms;
+  }
+  & > *:nth-child(6) {
+    animation-delay: 150ms;
+  }
+  & > *:nth-child(7) {
+    animation-delay: 180ms;
+  }
+  & > *:nth-child(n + 8) {
+    animation-delay: 210ms;
+  }
+}
+@utility lift {
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+  &:hover {
+    transform: translateY(-2px);
+  }
+}
+@utility animate-ink {
+  & circle {
+    animation: ink 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-rise,
+  .animate-pop,
+  .animate-pop-up,
+  .stagger > *,
+  .animate-ink circle {
+    animation: none;
+  }
+  .lift:hover {
+    transform: none;
+  }
+}
+
+/* Flat print: surfaces are separated by hairlines, not shadows. */
 @utility shadow-paper {
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.04),
-    0 8px 24px -12px rgb(0 0 0 / 0.08);
+  box-shadow: none;
 }
 
 /* One look for every <select>: native macOS selects ignore font size and draw their own arrow. */
 select.ui-select {
   font-family: inherit;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236e6e76' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23646b5f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.6rem center;
   background-size: 14px;

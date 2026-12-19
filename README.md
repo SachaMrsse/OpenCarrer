@@ -1,53 +1,115 @@
-# CarIn
+# Robin
 
-An open-source, self-hosted **career operating system**: track job applications, prospect companies for
-spontaneous applications, find the right people to contact, and get help from AI agents you control.
+[![CI](https://github.com/SachaMrsse/Robin/actions/workflows/ci.yml/badge.svg)](https://github.com/SachaMrsse/Robin/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-orange.svg)](LICENSE)
 
-> Status: tracking, contacts, spontaneous outreach and job search work. Growth and the assistant are next. See [docs/roadmap.md](docs/roadmap.md).
+**A self-hosted assistant for spontaneous job applications.** Robin finds companies that fit your profile, the
+recruiters and partners who work there (LinkedIn and email), writes each of them a personal email with your CV,
+sends it at the best time, and tracks every reply until the interview. Your data, your keys, your server.
 
-- **Your data, your keys, your server.** No central server, no mandatory account. Bring your own Anthropic,
-  OpenAI, Gemini, Exa, Hunter and OpenClaw credentials; each one is optional.
-- **No API bill required.** Use your Claude subscription through the local Claude Code CLI, or API keys.
-- **Spontaneous applications that work.** Discover companies (Exa), find recruiters' emails (Hunter), get an email
-  written from your real CV, and a ready draft in your mailbox with the CV attached.
-- **Excel in, Excel out.** Import your contacts and your application tracking file (Excel/CSV); duplicates are
-  detected and known companies are excluded from discovery. Export everything back to .xlsx at any time.
-- **An assistant that saves tokens.** Targeted CV, cover letter, cold email, LinkedIn note or form answer, written
-  from a compact profile you fill once, instead of resending your whole CV and history on every request.
-- **Your mailbox, drafts only.** Outlook / Microsoft 365 with "Sign in with Microsoft", or Gmail, iCloud and any
-  IMAP mailbox with an app password. CarIn prepares drafts with your CV attached, you press send.
-- **Spontaneous targets in four tiers** (emerging, recognized, well-known, tech and labs), each with its
-  decision-maker, email reliability, LinkedIn and follow-up date, filterable by tier, country, target and priority.
-- **Real numbers only.** The dashboard and its Sankey diagram come from your own application history.
-- **One agent = one action.** Each action is handled by a dedicated [OpenClaw](openclaw/README.md) agent.
-  Nothing external (email, application, CV change) happens without your approval.
+![Prospection: three rounds, from companies to emails](docs/screenshots/prospection.jpg)
+
+> **Status: beta.** Used daily by its author. The interface is in French for now (English is on the
+> [roadmap](docs/roadmap.md)). Code, docs and comments are in English.
+
+## Why
+
+Applying only to published offers means competing with hundreds of people for the same post. Writing to a company
+before it publishes often works better, but it is slow: find the company, find the right person, guess the email,
+write something personal, attach the right CV, remember to follow up. Robin does that loop with you.
+
+## How it works
+
+**Prospection** runs in three rounds. Every search stays within what your profile says (sectors, roles, cities):
+
+1. **Companies.** Search by sector, role, place and size, or only among companies **hiring right now**
+   (LinkedIn Jobs, Trade Me, Seek, Welcome to the Jungle…). Tick the ones you like, they join your list.
+2. **People and emails.** For the companies of your last search, Exa finds talent acquisition, HR, partners or
+   founders on LinkedIn. Emails come cheapest first:
+   - one known address teaches the company's format for free: `jane.d@acme.com` gives `tim.p@acme.com` for
+     Tim Parker (marked as guessed);
+   - Robin also looks for a public address on the web to learn that format;
+   - Hunter is used only for the companies you mark **Cœur**, within your monthly credits.
+3. **Write.** A hook written from the company's latest news, why this company, who you are and what you are
+   looking for, your CV and recommendation letter attached. Send now, keep as a draft, or **schedule at the best
+   time**: Tuesday to Thursday 8 to 10 a.m. or Friday 4:30 p.m., in the company's time zone.
+
+**Suivi** then shows every email and application on one board. When someone answers, click _On m'a répondu_:
+Réponse, Appel or Non. The date goes straight into the Calendar app of your Mac (or an `.ics` file elsewhere).
+Duplicates are merged, old dead ends are archived automatically, and a **Scoop des offres** finds job posts that
+match your profile, with a fit score.
+
+![Suivi: every reply, and when](docs/screenshots/suivi.jpg)
+
+|              |                                                                                               |
+| ------------ | --------------------------------------------------------------------------------------------- |
+| **Accueil**  | What to do today, upcoming dates, real numbers and the flow of your applications.             |
+| **Contacts** | People and companies with filters (role, country, sector), one-click search for missing info. |
+| **Outils**   | A mailbox that shows only mail from your contacts, and a writing assistant (CV, letters).     |
+| **Excel**    | Import your tracking file and contacts (duplicates detected), export everything to `.xlsx`.   |
+
+<p>
+  <img src="docs/screenshots/dashboard.jpg" width="49%" alt="Accueil: numbers and flow of applications" />
+  <img src="docs/screenshots/contacts.jpg" width="49%" alt="Contacts with filters" />
+</p>
+
+## Principles
+
+- **Your data, your keys, your server.** No central service, no tracking. Keys are encrypted at rest
+  (AES-256-GCM) and never sent back to the browser.
+- **No API bill required.** Use your Claude subscription through the local Claude Code CLI, or bring Anthropic,
+  OpenAI or Gemini keys. Exa, Hunter and OpenClaw are optional.
+- **Spend credits once.** Free methods first; Hunter only for Cœur companies, never retried in a loop.
+- **Nothing leaves without your click.** Emails are sent or scheduled only when you ask.
+- **Real numbers only.** Demo data is flagged and removable in one click.
 
 ## Quick start
 
+Requirements: Node 22+, pnpm, PostgreSQL 15+ (or Docker).
+
 ```bash
+git clone https://github.com/SachaMrsse/Robin.git robin && cd robin
 pnpm install
-cp .env.example .env.local        # set DATABASE_URL, BETTER_AUTH_SECRET, ENCRYPTION_KEY
+cp .env.example .env.local   # set DATABASE_URL, BETTER_AUTH_SECRET, ENCRYPTION_KEY (commands inside)
 pnpm db:migrate
-pnpm dev                          # http://localhost:3000
+pnpm dev                     # http://localhost:3000
 ```
 
-Or with Docker: `cp .env.example .env && docker compose up -d`. Details:
-[getting started](docs/getting-started.md) · [self-hosting](docs/self-hosting.md).
+The first account you create owns the instance. On Accueil, **Charger des données de démonstration** fills it
+with fictional data so you can try everything first.
+
+With Docker: `cp .env.example .env && docker compose up -d`. Details in
+[getting started](docs/getting-started.md) and [self-hosting](docs/self-hosting.md).
+
+Then open **Paramètres > Key & Connect** and connect what you need: an AI (the Claude CLI needs nothing else), a
+mailbox (Gmail in a few clicks) and optionally Exa, Hunter and OpenClaw. Each card says what it does and what it
+costs. `pnpm backup` saves the database and your files, to an external drive if you like.
 
 ## Documentation
 
-- [Architecture](docs/architecture.md)
-- [Database](docs/database.md)
-- [Integrations: Claude CLI, email, Exa, OpenClaw](docs/integrations.md)
-- [OpenClaw agents](openclaw/README.md)
-- [Add an AI provider](docs/adding-an-ai-provider.md)
-- [Add an OpenClaw agent or skill](docs/adding-an-openclaw-skill.md)
-- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+- [Getting started](docs/getting-started.md) · [Self-hosting](docs/self-hosting.md)
+- [Integrations: AI, Gmail, Outlook, IMAP, Exa, Hunter, OpenClaw](docs/integrations.md)
+- [Architecture](docs/architecture.md) · [Database](docs/database.md) · [Roadmap](docs/roadmap.md)
+- [OpenClaw agents](openclaw/README.md) · [Add an AI provider](docs/adding-an-ai-provider.md) ·
+  [Add an agent or skill](docs/adding-an-openclaw-skill.md)
 
 ## Stack
 
-Next.js 16 · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle · Better Auth · d3-sankey · Vitest
+Next.js 16 (App Router, server actions) · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle · Better Auth ·
+Exa · Hunter · Vitest
+
+## Contributing
+
+Issues and pull requests are welcome, from typo fixes to new job boards or an English UI. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) to get set up in a few minutes. Questions and ideas go to
+[Discussions](https://github.com/SachaMrsse/Robin/discussions). Security problems: see [SECURITY.md](SECURITY.md),
+please do not open a public issue.
+
+## Credits
+
+The robin is a halftone print of [Rotkehlchen (März 2025)](<https://commons.wikimedia.org/wiki/File:Rotkehlchen_(M%C3%A4rz_2025).jpg>),
+a CC0 photo from Wikimedia Commons.
 
 ## License
 
-[MIT](LICENSE). Provider costs (Anthropic, OpenAI, Exa) are billed to your own accounts.
+[MIT](LICENSE). Provider costs (Anthropic, OpenAI, Exa, Hunter) are billed to your own accounts.

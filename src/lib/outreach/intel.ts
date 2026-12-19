@@ -4,9 +4,10 @@ import { getCompany } from "@/lib/data/companies";
 import { db, schema } from "@/lib/db";
 import { requireCredential } from "@/lib/integrations/credentials";
 import { exaProvider } from "@/lib/search/providers/exa";
+import { cleanAiText } from "@/lib/text/clean";
 
 const SUMMARY_QUERY =
-  "In 4 short bullet points: what the company does and for whom, its stage/size, recent news or projects, and why a junior profile in business, go-to-market, data or venture could help it now.";
+  "Réponds en français, sans markdown, sans tirets longs, en 4 lignes courtes (une phrase chacune), chacune commençant exactement par ces libellés : « Ce qu'ils font : », « Taille : », « Actualité : », « Où tu peux aider : » (en quoi un profil junior en business, go-to-market, data ou venture leur serait utile maintenant).";
 
 /** Reads the company's own site through Exa and stores a short brief. */
 export async function analyzeCompany(userId: string, companyId: string) {
@@ -18,7 +19,13 @@ export async function analyzeCompany(userId: string, companyId: string) {
     textChars: 1500,
     summaryQuery: SUMMARY_QUERY,
   });
-  const intel = (page?.summary || page?.text || "").trim();
+  const intel = page?.summary
+    ? page.summary
+        .split(/\n+/)
+        .map((l) => cleanAiText(l))
+        .filter(Boolean)
+        .join("\n")
+    : (page?.text ?? "").trim();
   if (!intel) throw new Error("Exa n'a rien pu lire sur ce site.");
   await db
     .update(schema.companies)

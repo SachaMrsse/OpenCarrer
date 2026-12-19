@@ -6,6 +6,9 @@ export type Pattern = string;
 const GENERIC =
   /^(contact|hello|bonjour|info|infos|jobs?|careers?|recrutement|rh|hr|talent|team|admin|support|press|presse|stage|stages|candidature|office|mail)$/;
 
+/** contact@, jobs@, hello@…: a shared box, not a person. */
+const isGenericLocal = (local: string) => GENERIC.test(local.toLowerCase());
+
 /** "Marie-Claire D'Arc" -> ["marie-claire", "darc"]. Accents and apostrophes removed, lower case. */
 export function nameParts(fullName: string): { first: string; last: string } | null {
   const clean = (s: string) =>
@@ -81,4 +84,29 @@ export function companyPattern(known: { email: string; fullName: string }[], dom
 /** "{first}.{last}" -> "prenom.nom", for display. */
 export function readablePattern(pattern: string): string {
   return pattern.replace("{first}", "prenom").replace("{last}", "nom").replace("{f}", "p").replace("{l}", "n");
+}
+
+/**
+ * The address format a company uses, read from public pages that show real addresses
+ * ("Jane Doe, jane.doe@acme.com"). A name next to the address decides; otherwise only an
+ * unambiguous shape counts ("jane.doe" -> prenom.nom). Returns the most frequent one.
+ */
+export function patternFromText(text: string, domain: string): { pattern: Pattern; seen: number } | null {
+  const d = domain.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const counts = new Map<Pattern, number>();
+  for (const m of text.matchAll(new RegExp(`([a-z0-9._%+-]+)@${d}\\b`, "gi"))) {
+    const local = m[1].toLowerCase();
+    if (isGenericLocal(local) || /\d/.test(local)) continue;
+    const near = text.slice(Math.max(0, m.index - 140), m.index + m[0].length + 60);
+    // Overlapping pairs: "Contact Jane Doe" gives "Contact Jane" and "Jane Doe".
+    const names = [...near.matchAll(/(?=(\p{Lu}[\p{Ll}'’-]+\s+\p{Lu}[\p{Ll}'’-]+))/gu)].map((x) => x[1]);
+    let p = names.map((n) => detectPattern(`${local}@x`, n)).find(Boolean) ?? null;
+    if (!p) {
+      const [a, b, extra] = local.split(".");
+      if (!extra && b && b.length >= 2) p = a.length === 1 ? "{f}.{last}" : a.length >= 2 ? "{first}.{last}" : null;
+    }
+    if (p) counts.set(p, (counts.get(p) ?? 0) + 1);
+  }
+  const best = [...counts.entries()].sort((x, y) => y[1] - x[1])[0];
+  return best ? { pattern: best[0], seen: best[1] } : null;
 }

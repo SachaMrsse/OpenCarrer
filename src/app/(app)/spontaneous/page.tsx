@@ -1,10 +1,15 @@
 import { eq } from "drizzle-orm";
-import { PipelineBoard, PipelineSummary } from "@/components/applications/pipeline-views";
+import { ArrowRight, Plus, Upload } from "lucide-react";
+import { addCompanyAction } from "@/app/(app)/companies/actions";
+import { ActionForm } from "@/components/ui/action-form";
+import { Input } from "@/components/ui/input";
+import Link from "next/link";
+import { PanelToolbar } from "@/components/ui/panel-toolbar";
+import { latestBatch } from "@/lib/outreach/batch";
 import { DiscoverPanel } from "@/components/companies/discover-panel";
 import { ExportLink } from "@/components/crm/export-link";
-import { FolderCard } from "@/components/folder/folder-card";
 import { PageHeader } from "@/components/layout/page-header";
-import { EnrichPanel } from "@/components/spontaneous/enrich-panel";
+import { BatchPanel, type BatchView } from "@/components/spontaneous/batch-panel";
 import { ImportList } from "@/components/spontaneous/import-list";
 import { TargetFilters } from "@/components/spontaneous/target-filters";
 import { OutreachQueue } from "@/components/spontaneous/outreach-queue";
@@ -12,54 +17,54 @@ import { TargetTable } from "@/components/spontaneous/target-table";
 import { EmptyState } from "@/components/ui/card";
 import { Tabs } from "@/components/ui/tabs";
 import { requireUser } from "@/lib/auth/session";
-import { listApplications, sweepNoResponse } from "@/lib/data/applications";
+import { sweepNoResponse } from "@/lib/data/applications";
 import { isSendable, spontaneousTargets } from "@/lib/data/companies";
 import { db, schema } from "@/lib/db";
-import { ready } from "@/lib/outreach/enrich";
-import { matchesFilters, type TargetFilters as Filters } from "@/lib/outreach/targets";
-import { SKIP_CONTACT_SEARCH, TIERS, type TierId } from "@/lib/outreach/tiers";
-
-/** Search ideas built from the profile: roles x sectors x destinations. */
-function suggestions(p: { targetRoles: string[]; targetSectors: string[]; targetLocations: string[] } | undefined) {
-  if (!p) return [];
-  const roles = p.targetRoles.length ? p.targetRoles : [""];
-  const places = p.targetLocations.length ? p.targetLocations : [""];
-  const sectors = p.targetSectors.length ? p.targetSectors : ["startups"];
-  const out: string[] = [];
-  for (const place of places)
-    for (const sector of sectors)
-      out.push(
-        `${sector} companies hiring interns in ${roles[0]}${place ? ` in ${place}` : ""}`.replace(/\s+/g, " ").trim(),
-      );
-  return out.slice(0, 12);
-}
+import { matchesFilters, stageOf, type TargetFilters as Filters } from "@/lib/outreach/targets";
+import { ProspectRounds, ProspectStepper, type RoundData } from "@/components/spontaneous/prospect-rounds";
+import { profilePlaces } from "@/lib/geo/places";
+import { hunterBudget } from "@/lib/outreach/contacts";
+import { TIERS } from "@/lib/outreach/tiers";
 
 const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => Boolean(x)))].sort();
 
-type Search = Filters & { view?: string };
+type Search = Omit<Filters, "show" | "core"> & {
+  view?: string;
+  show?: string;
+  core?: string;
+  panel?: string;
+  step?: string;
+  scope?: string;
+};
+
+const SHOWS = ["find", "people", "ready", "sent"] as const;
 
 export default async function SpontaneousPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const sp = await searchParams;
   await sweepNoResponse(user.id);
-  const view = sp.view === "suivi" || sp.view === "envoi" ? sp.view : "cibles";
-  const [[profile], targets, apps, hunter] = await Promise.all([
+  const view = sp.view === "envoi" ? sp.view : "cibles";
+  const [[profile], targets, batch, hunter] = await Promise.all([
     db
       .select({
         targetRoles: schema.profiles.targetRoles,
         targetSectors: schema.profiles.targetSectors,
         targetLocations: schema.profiles.targetLocations,
+        searchType: schema.profiles.searchType,
       })
       .from(schema.profiles)
       .where(eq(schema.profiles.userId, user.id)),
     spontaneousTargets(user.id),
-    listApplications(user.id, "spontaneous"),
-    ready(user.id, "hunter"),
+    latestBatch(user.id) as Promise<BatchView | null>,
+    hunterBudget(user.id),
   ]);
 
   const filters: Filters = {
+    show: (SHOWS as readonly string[]).includes(sp.show ?? "") ? (sp.show as Filters["show"]) : undefined,
+    core: sp.core === "1" || sp.show === "core",
     tier: sp.tier,
     country: sp.country,
+    sector: sp.sector,
     target: sp.target,
     priority: sp.priority,
     mail: sp.mail === "with" || sp.mail === "without" ? sp.mail : undefined,
@@ -79,148 +84,258 @@ export default async function SpontaneousPage({ searchParams }: { searchParams: 
     emailStatus: t.contact!.emailStatus,
     linkedinUrl: t.contact!.linkedinUrl,
   }));
-  const tierHref = (id: string) => {
-    const next = new URLSearchParams(Object.entries(sp).filter(([, v]) => typeof v === "string") as [string, string][]);
-    if (sp.tier === id) next.delete("tier");
-    else next.set("tier", id);
-    return `/spontaneous?${next.toString()}`;
-  };
-  const queues = TIERS.map((t) => ({
-    tier: t.id,
-    label: t.label,
-    skippedByDefault: SKIP_CONTACT_SEARCH.includes(t.id as TierId),
-    count: targets.filter((x) => x.tier === t.id && x.emails === 0 && !x.tags.includes("enrich-tried")).length,
-  }));
+
+  const counts = { find: 0, people: 0, ready: 0, sent: 0 };
+  for (const t of targets) counts[stageOf(t)]++;
+  const coreCount = targets.filter((t) => t.isCore).length;
   const now = new Date();
-  const toFollowUp = targets.filter((t) => t.followUp && t.followUp <= now).length;
+  const rounds: RoundData = {
+    companies: targets.length,
+    core: coreCount,
+    toFind: counts.find + counts.people,
+    people: targets.reduce((n, t) => n + t.people, 0),
+    emails: targets.reduce((n, t) => n + t.emails, 0),
+    ready: counts.ready,
+    sent: counts.sent,
+  };
+  const step = sp.step === "1" ? 1 : sp.step === "2" ? 2 : sp.step === "3" ? 3 : null;
+  const busy = batch?.status === "running";
+  const filterOptions = {
+    tiers: [
+      ...TIERS.map((t) => ({ id: t.id, label: t.label })),
+      ...(targets.some((t) => !t.tier) ? [{ id: "none", label: "Sans catégorie" }] : []),
+    ],
+    countries: uniq(targets.map((t) => t.country)),
+    sectors: uniq(targets.map((t) => t.sector)),
+    targets: uniq(targets.map((t) => t.target)),
+    priorities: uniq(targets.map((t) => t.priority)),
+  };
+
+  const hunterBox = (
+    <div className="text-right text-xs text-muted-foreground">
+      <p className="tracking-wider uppercase">Hunter ce mois</p>
+      {hunter ? (
+        <p className="mt-1">
+          <span className="font-display text-2xl text-foreground tabular-nums">{hunter.left}</span> / {hunter.available}{" "}
+          crédits · {coreCount} entreprise{coreCount > 1 ? "s" : ""} Cœur
+        </p>
+      ) : (
+        <p className="mt-1">
+          <Link href="/settings" className="underline underline-offset-2 hover:text-foreground">
+            Connecter Hunter
+          </Link>
+        </p>
+      )}
+    </div>
+  );
+
+  if (step === 1)
+    return (
+      <div>
+        <PageHeader
+          eyebrow="Prospection · Tour 1"
+          title="Trouver des entreprises"
+          description="Choisis un secteur, un poste et un lieu de ton profil. Robin cherche des entreprises que tu n'as pas encore, tu coches celles qui te plaisent."
+        />
+        <ProspectStepper step={1} d={rounds} />
+        <DiscoverPanel
+          options={{
+            sectors: profile?.targetSectors ?? [],
+            roles: profile?.targetRoles ?? [],
+            places: profilePlaces(profile?.targetLocations ?? []),
+          }}
+        />
+        <p className="mt-6 text-xs text-muted-foreground">
+          Tu as déjà une liste ?{" "}
+          <Link href="/spontaneous?panel=import#outils" className="underline underline-offset-2 hover:text-foreground">
+            Importer un Excel
+          </Link>{" "}
+          ou{" "}
+          <Link href="/spontaneous?panel=add#outils" className="underline underline-offset-2 hover:text-foreground">
+            ajouter une entreprise à la main
+          </Link>
+          .
+        </p>
+      </div>
+    );
+
+  if (step === 2 || step === 3) {
+    const stages = step === 2 ? ["find", "people"] : ["ready"];
+    const inTour = targets.filter((t) => stages.includes(stageOf(t)));
+    // The last search round (tour 1): proposed first, already ticked.
+    const latest = targets
+      .flatMap((t) => t.tags.filter((g) => g.startsWith("campaign:")))
+      .sort()
+      .at(-1);
+    const lastIds = latest ? inTour.filter((t) => t.tags.includes(latest)).map((t) => t.id) : [];
+    const scope = sp.scope === "all" || lastIds.length === 0 ? "all" : "last";
+    const rows = shown.filter(
+      (t) => stages.includes(stageOf(t)) && (scope === "all" || (latest && t.tags.includes(latest))),
+    );
+    const when = latest
+      ? new Intl.DateTimeFormat("fr-FR", {
+          timeZone: "Europe/Paris",
+          day: "numeric",
+          month: "short",
+          hour: "numeric",
+          minute: "2-digit",
+        }).format(new Date(`${latest.slice(9)}:00Z`))
+      : "";
+    const next =
+      step === 2
+        ? { href: "/spontaneous?step=3", label: `Continuer : écrire (${counts.ready})` }
+        : { href: "/applications?kind=spontaneous", label: "Voir dans Suivi" };
+    const scopeLink = (v: "last" | "all", label: string, n: number) => (
+      <Link
+        href={`/spontaneous?step=${step}${v === "all" ? "&scope=all" : ""}`}
+        aria-current={scope === v ? "true" : undefined}
+        className={
+          scope === v
+            ? "rounded-full bg-surface px-3.5 py-1.5 font-medium shadow-sm"
+            : "rounded-full px-3.5 py-1.5 text-muted-foreground hover:text-foreground"
+        }
+      >
+        {label} <span className="text-xs text-muted-foreground tabular-nums">{n}</span>
+      </Link>
+    );
+    return (
+      <div>
+        <PageHeader
+          eyebrow={`Prospection · Tour ${step}`}
+          title={step === 2 ? "Trouver les personnes et leurs emails" : "Choisir à qui écrire"}
+          description={
+            step === 2
+              ? "Robin trouve recruteurs et associés sur LinkedIn, puis leur email : format de l'entreprise (repéré sur le web si besoin), Hunter seulement pour les Cœur."
+              : "Robin écrit un mail personnalisé avec ton CV et l'envoie au meilleur moment : du mardi au jeudi entre 8 h et 10 h, ou le vendredi à 16 h 30, à l'heure de l'entreprise. Chaque envoi arrive dans Suivi."
+          }
+          actions={step === 2 ? hunterBox : undefined}
+        />
+        <ProspectStepper step={step} d={rounds} />
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <nav aria-label="Quelles entreprises" className="inline-flex rounded-full bg-muted/70 p-1 text-sm">
+            {lastIds.length > 0 && scopeLink("last", `Dernière recherche · ${when}`, lastIds.length)}
+            {scopeLink("all", "Toute ma liste", inTour.length)}
+          </nav>
+          <Link
+            href={next.href}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-medium text-background hover:bg-foreground/85"
+          >
+            {next.label} <ArrowRight className="size-3.5" />
+          </Link>
+        </div>
+        <BatchPanel key={batch?.id ?? "none"} initial={batch} />
+        <TargetFilters
+          shown={rows.length}
+          total={scope === "all" ? inTour.length : lastIds.length}
+          options={filterOptions}
+          fixedStage
+        />
+        {rows.length === 0 ? (
+          <EmptyState title={step === 2 ? "Rien à compléter ici" : "Personne de prêt pour l'instant"}>
+            {step === 2
+              ? "Ces entreprises ont déjà une personne avec un email. Passe au tour 3."
+              : "Il faut d'abord une personne avec un email : c'est le tour 2."}
+          </EmptyState>
+        ) : (
+          <TargetTable
+            key={`${step}-${scope}`}
+            rows={rows}
+            now={now}
+            busy={busy}
+            only={step === 2 ? ["contacts"] : ["schedule", "draft", "send"]}
+            remember={`robin:tour${step}:${scope}`}
+            preselect={scope === "last" ? lastIds : undefined}
+          />
+        )}
+        {step === 3 && (
+          <p className="mt-4 text-xs text-muted-foreground">
+            Tu préfères relire chaque mail avant l&apos;envoi ?{" "}
+            <Link href="/spontaneous?view=envoi#liste" className="underline underline-offset-2 hover:text-foreground">
+              Relire un par un
+            </Link>
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div>
       <PageHeader
-        eyebrow="Candidatures spontanées"
-        title="Tes entreprises cibles"
-        description="Une ligne par entreprise : le bon décideur, son mail, son LinkedIn et la date de relance. CarIn prépare le brouillon, tu envoies."
-        actions={<ExportLink type="all" label="Exporter (Excel)" />}
+        eyebrow="Prospection"
+        title="Écris avant qu'ils publient"
+        description="Trois tours : des entreprises qui collent à ton profil, puis leurs recruteurs et associés (LinkedIn et email), puis un mail personnalisé avec ton CV. Clique sur un tour pour l'ouvrir."
+        actions={hunterBox}
       />
 
-      <Tabs
-        items={[
-          { href: "/spontaneous", label: "1 · Cibles", count: targets.length, active: view === "cibles" },
-          { href: "/spontaneous?view=envoi", label: "2 · À envoyer", count: sendable.length, active: view === "envoi" },
+      <ProspectRounds d={rounds} />
+
+      <div id="outils" className="scroll-mt-6" />
+      <PanelToolbar
+        initial={sp.panel === "import" ? "import" : sp.panel === "add" ? "add" : undefined}
+        aside={<ExportLink type="all" />}
+        panels={[
           {
-            href: "/spontaneous?view=suivi",
-            label: toFollowUp ? `3 · Suivi · ${toFollowUp} à relancer` : "3 · Suivi",
-            count: apps.length,
-            active: view === "suivi",
+            id: "add",
+            label: "Ajouter une entreprise",
+            icon: <Plus className="size-4" />,
+            hint: "Elle rejoint ta liste de cibles. Coche-la ensuite pour trouver le contact et écrire.",
+            content: (
+              <ActionForm action={addCompanyAction} submit="Ajouter" pendingLabel="Ajout…">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input name="name" placeholder="Nom" aria-label="Nom" required />
+                  <Input name="website" placeholder="Site web (ex. mistral.ai)" aria-label="Site web" />
+                </div>
+              </ActionForm>
+            ),
+          },
+          {
+            id: "import",
+            label: "Importer",
+            icon: <Upload className="size-4" />,
+            hint: "Excel ou CSV. Chaque onglet (émergentes, reconnues, très connues, tech et labs) devient une catégorie.",
+            content: <ImportList />,
           },
         ]}
       />
 
-      {view === "cibles" && (
-        <>
-          {targets.length > 0 && (
-            <section className="mb-10" aria-label="Catégories">
-              <p className="eyebrow mb-4">Choisis ta catégorie</p>
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-                {TIERS.map((t, i) => {
-                  const mine = targets.filter((x) => x.tier === t.id);
-                  const withMail = mine.filter((x) => x.emails > 0).length;
-                  const sent = mine.filter((x) => x.application && x.application.status !== "preparing").length;
-                  return (
-                    <FolderCard
-                      key={t.id}
-                      href={tierHref(t.id)}
-                      active={sp.tier === t.id}
-                      title={t.label}
-                      cover={t.cover}
-                      tone={i}
-                      points={[t.hint]}
-                      status={sp.tier === t.id ? "Filtre actif" : undefined}
-                      stats={`${mine.length} · ${withMail} mails · ${sent} envoyées`}
-                      cta={sp.tier === t.id ? "Tout afficher" : "Filtrer"}
-                    />
-                  );
-                })}
-              </div>
-            </section>
-          )}
+      <BatchPanel key={batch?.id ?? "none"} initial={batch} />
 
-          <div className="mb-6">
-            <ImportList />
-          </div>
-          <div className="mb-10 grid gap-4 lg:grid-cols-2">
-            <section className="rounded-xl border border-border bg-surface p-5 shadow-paper">
-              <p className="eyebrow">01 · Trouver les décideurs</p>
-              <div className="mt-3">
-                <EnrichPanel queues={queues} hunter={Boolean(hunter)} />
-              </div>
-            </section>
-            <section className="rounded-xl border border-border bg-surface p-5 shadow-paper">
-              <p className="eyebrow">02 · Découvrir d&apos;autres entreprises</p>
-              <div className="mt-3">
-                <DiscoverPanel suggestions={suggestions(profile)} />
-              </div>
-            </section>
-          </div>
-        </>
-      )}
+      <div id="liste" className="scroll-mt-6" />
+      <Tabs
+        items={[
+          { href: "/spontaneous", label: "Toutes mes entreprises", count: targets.length, active: view === "cibles" },
+          {
+            href: "/spontaneous?view=envoi",
+            label: "Relire un par un",
+            count: sendable.length,
+            active: view === "envoi",
+          },
+        ]}
+      />
 
       {view === "cibles" &&
         (targets.length === 0 ? (
           <EmptyState title="Aucune entreprise cible">
-            Importe ta liste Excel : chaque onglet (émergentes, reconnues, très connues, tech et labs) devient une
-            catégorie, et les décideurs déjà trouvés arrivent dans Contacts.
+            Commence par le tour 1 : Robin cherche des entreprises d&apos;après ton profil.
           </EmptyState>
         ) : (
           <>
-            <TargetFilters
-              shown={shown.length}
-              total={targets.length}
-              options={{
-                tiers: [
-                  ...TIERS.map((t) => ({ id: t.id, label: t.label })),
-                  ...(targets.some((t) => !t.tier) ? [{ id: "none", label: "Sans catégorie" }] : []),
-                ],
-                countries: uniq(targets.map((t) => t.country)),
-                targets: uniq(targets.map((t) => t.target)),
-                priorities: uniq(targets.map((t) => t.priority)),
-              }}
-            />
+            <TargetFilters shown={shown.length} total={targets.length} options={filterOptions} />
             {shown.length === 0 ? (
               <EmptyState title="Aucune entreprise avec ces filtres" />
             ) : (
-              <TargetTable rows={shown} now={now} />
+              <TargetTable rows={shown} now={now} busy={busy} />
             )}
           </>
         ))}
 
       {view === "envoi" && (
         <>
-          <TargetFilters
-            shown={shown.length}
-            total={targets.length}
-            options={{
-              tiers: TIERS.map((t) => ({ id: t.id, label: t.label })),
-              countries: uniq(targets.map((t) => t.country)),
-              targets: uniq(targets.map((t) => t.target)),
-              priorities: uniq(targets.map((t) => t.priority)),
-            }}
-          />
+          <p className="mb-4 max-w-2xl text-sm text-muted-foreground">
+            Pour relire et retoucher chaque mail avant qu&apos;il parte. Pour aller vite, passe plutôt par le tour 3.
+          </p>
           <OutreachQueue items={sendable} />
-        </>
-      )}
-
-      {view === "suivi" && (
-        <>
-          <PipelineSummary apps={apps} />
-          {apps.length === 0 ? (
-            <EmptyState title="Aucune candidature spontanée envoyée">
-              Une candidature apparaît ici dès que tu crées le brouillon d&apos;une entreprise. Passe-la en « Envoyée »
-              quand le mail est parti : CarIn calcule la relance à J+7.
-            </EmptyState>
-          ) : (
-            <PipelineBoard apps={apps} now={now} />
-          )}
         </>
       )}
     </div>

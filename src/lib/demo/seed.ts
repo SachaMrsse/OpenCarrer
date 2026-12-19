@@ -17,6 +17,41 @@ const COMPANIES = [
   ["Mosaic Labs", "mosaic.example", "IA", "1-10", "Paris"],
 ] as const;
 
+// Spontaneous targets: one row per company, with a tier and a fictional decision-maker.
+// Addresses use the reserved .example domain: they can never reach a real person.
+const TARGETS = [
+  ["Pollen Studio", "pollen.example", "emergente", "A", "France", "Inès Robert", "Cofondatrice et CEO", "found"],
+  ["Halcyon Data", "halcyon.example", "emergente", "A", "France", "Hugo Lefèvre", "Talent Acquisition", "verified"],
+  ["Tidewater", "tidewater.example", "emergente", "B", "Pays-Bas", "Sanne de Vries", "Head of People", "guessed"],
+  [
+    "Quartz Analytics",
+    "quartz.example",
+    "reconnue",
+    "A",
+    "France",
+    "Chloé Bernard",
+    "Responsable recrutement",
+    "found",
+  ],
+  ["Arbor Capital", "arbor.example", "reconnue", "B", "Royaume-Uni", "James Whitfield", "Talent Partner", null],
+  ["Fennec Mobility", "fennec.example", "reconnue", "C", "France", null, null, null],
+  ["Atlas Group", "atlas-group.example", "tres_connue", "B", "France", "Marc Dubois", "DRH", "guessed"],
+  ["Helios Energy", "helios.example", "tres_connue", "C", "Allemagne", null, null, null],
+  [
+    "Vector AI Lab",
+    "vector-lab.example",
+    "tech_labs",
+    "A",
+    "France",
+    "Yasmine Haddad",
+    "Research Recruiter",
+    "verified",
+  ],
+  ["Prism Robotics", "prism.example", "tech_labs", "B", "Suisse", "Lukas Meier", "Technical Recruiter", "found"],
+  ["Nimbus Cloud", "nimbus.example", "tech_labs", "B", "France", null, null, null],
+  ["Ember Bio", "ember.example", "emergente", "B", "France", "Léa Garnier", "Office & People Manager", "found"],
+] as const;
+
 const TITLES = [
   "Stage Data Scientist",
   "Stage Data Analyst",
@@ -24,6 +59,8 @@ const TITLES = [
   "Stage AI Engineer",
   "Alternance Data",
 ];
+
+const OPEN: Status[] = ["applied", "interview", "technical_interview", "final_interview"];
 
 // Small deterministic PRNG so the demo looks the same on every machine.
 function rng(seed: number) {
@@ -79,9 +116,84 @@ async function insertDemo(userId: string, db: Tx) {
     )
     .returning({ id: schema.companies.id });
 
+  // Followed targets for Spontanées, some with a decision-maker already found.
+  const targets = await db
+    .insert(schema.companies)
+    .values(
+      TARGETS.map(([name, domain, tier, priority, country]) => ({
+        userId,
+        name,
+        domain,
+        website: `https://${domain}`,
+        tier,
+        priority,
+        country,
+        location: country,
+        isFavorite: true,
+        source: "Démo",
+        isDemo: true,
+      })),
+    )
+    .returning({ id: schema.companies.id });
+  const people = TARGETS.flatMap(([, domain, , , , fullName, title, emailStatus], i) => {
+    if (!fullName) return [];
+    const [first, ...last] = fullName.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(" ");
+    return [
+      {
+        userId,
+        companyId: targets[i].id,
+        fullName,
+        title,
+        email: emailStatus ? `${first}.${last.join("-")}@${domain}` : null,
+        emailStatus: emailStatus ?? "unknown",
+        source: "Démo",
+        isDemo: true,
+      },
+    ];
+  });
+  if (people.length) await db.insert(schema.contacts).values(people);
+
+  // A few targets already written to: one waiting, one in talks, one draft ready.
+  const sentTo: [number, Status[], number][] = [
+    [3, ["preparing", "applied"], 9],
+    [8, ["preparing", "applied", "screening", "interview"], 21],
+    [1, ["preparing"], 1],
+  ];
+  for (const [i, path, daysAgo] of sentTo) {
+    const start = new Date(Date.now() - daysAgo * 86_400_000);
+    const [app] = await db
+      .insert(schema.applications)
+      .values({
+        userId,
+        companyId: targets[i].id,
+        kind: "spontaneous",
+        title: "Candidature spontanée",
+        status: path[path.length - 1],
+        source: "Démo",
+        appliedAt: path.includes("applied") ? start : null,
+        isDemo: true,
+        createdAt: start,
+      })
+      .returning({ id: schema.applications.id });
+    await db.insert(schema.applicationEvents).values(
+      path.map((status, step) => ({
+        userId,
+        applicationId: app.id,
+        fromStatus: step === 0 ? null : path[step - 1],
+        toStatus: status,
+        occurredAt: new Date(start.getTime() + step * 4 * 86_400_000),
+      })),
+    );
+  }
+
   for (let i = 0; i < 64; i++) {
-    const path = demoPath(r);
     const daysAgo = Math.floor(r() * 150);
+    let path = demoPath(r);
+    // Recent applications are usually still open: stop them at an in-progress step.
+    const open = path.filter((st) => OPEN.includes(st));
+    if (daysAgo < 28 && open.length && r() < 0.8) {
+      path = path.slice(0, path.indexOf(open[Math.floor(r() * open.length)]) + 1);
+    }
     const start = new Date(Date.now() - daysAgo * 86_400_000);
     const sent = path[0] === "applied";
     const [created] = await db

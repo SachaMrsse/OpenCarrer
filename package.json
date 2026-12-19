@@ -1,5 +1,5 @@
 {
-  "name": "carin",
+  "name": "robin",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -12,6 +12,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",
+    "backup": "bash scripts/backup.sh",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
@@ -21,7 +22,6 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "d3-sankey": "^0.12.3",
-    "d3-shape": "^3.2.1",
     "drizzle-orm": "^0.45.4",
     "exceljs": "^4.4.0",
     "imapflow": "^2.12.4",
@@ -33,6 +33,7 @@
     "postgres": "^4.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "sanitize-html": "^2.18.2",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.3",
     "unpdf": "^3.1.0",
@@ -41,17 +42,16 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/d3-sankey": "^0.12.5",
-    "@types/d3-shape": "^3.2.0",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/sanitize-html": "^2.16.2",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "prettier": "^3.10.3",
-    "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^5.1.2"

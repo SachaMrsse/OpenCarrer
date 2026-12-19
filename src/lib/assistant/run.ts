@@ -36,7 +36,7 @@ const AGENT = "career-manager";
 /** Runs one Assistant request with the configured AI and logs it in agent_runs. */
 export async function runAssistant(userId: string, input: AssistantInput) {
   const ai = await resolveAI(userId);
-  if (!ai) throw new MissingIntegrationError("Connecte une IA dans Paramètres > Connexions.");
+  if (!ai) throw new MissingIntegrationError("Connecte une IA dans Key & Connect.");
   const [[p], [me], companyInfo] = await Promise.all([
     db.select().from(profiles).where(eq(profiles.userId, userId)),
     db.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, userId)),

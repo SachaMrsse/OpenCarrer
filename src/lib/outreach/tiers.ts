@@ -48,10 +48,7 @@ export function tierLabel(id: string | null | undefined): string {
   return TIERS.find((t) => t.id === id)?.label ?? "Sans catégorie";
 }
 
-/** Big groups rarely answer a cold email to HR: CarIn does not spend contact credits on them by default. */
-export const SKIP_CONTACT_SEARCH: TierId[] = ["tres_connue"];
-
-/** "Publié", "Probable", "Format seul" (reliability written in a spreadsheet) -> CarIn email status. */
+/** "Publié", "Probable", "Format seul" (reliability written in a spreadsheet) -> Robin email status. */
 export function emailStatusFromText(input: string | null | undefined): string | null {
   if (!input) return null;
   const s = plain(input).trim();

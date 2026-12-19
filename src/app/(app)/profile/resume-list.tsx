@@ -19,7 +19,7 @@ export function ResumeList({ items }: { items: ResumeItem[] }) {
   const [pending, start] = useTransition();
   if (items.length === 0) return null;
   return (
-    <ul className="divide-y divide-border rounded-lg border border-border">
+    <ul className="divide-y divide-dotted divide-border rounded-2xl ring-1 ring-border/60">
       {items.map((r) => (
         <li key={r.id} className="p-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -40,7 +40,7 @@ export function ResumeList({ items }: { items: ResumeItem[] }) {
                   disabled={pending}
                   onClick={() => start(() => setDefaultResumeAction(r.id))}
                 >
-                  Par défaut
+                  Définir par défaut
                 </Button>
               )}
               <Button
@@ -56,7 +56,7 @@ export function ResumeList({ items }: { items: ResumeItem[] }) {
           {r.chars > 0 && (
             <details className="mt-2">
               <summary className="cursor-pointer text-xs text-muted-foreground">
-                Texte lu par l&apos;IA ({r.chars} caractères)
+                Voir ce que Robin a retenu du CV
               </summary>
               <p className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
                 {r.preview}

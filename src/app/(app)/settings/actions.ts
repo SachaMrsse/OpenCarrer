@@ -2,9 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getOwnerId } from "@/lib/auth/owner";
 import { requireUser } from "@/lib/auth/session";
+import { GOOGLE_CLIENT_PROVIDER } from "@/lib/email/google";
 import { addResume, deleteResume } from "@/lib/data/resumes";
-import { setAIPreference, setHiddenWidgets, setOutreachSettings, WIDGETS } from "@/lib/data/settings";
+import {
+  setAIPreference,
+  setCalendarName,
+  setHiddenWidgets,
+  setOutreachSettings,
+  setPeopleTargets,
+  WIDGETS,
+} from "@/lib/data/settings";
+import { isPeopleTarget } from "@/lib/outreach/lookup-plan";
 import { mailboxAddress, saveDraft } from "@/lib/email/mailbox";
 import { deleteCredential, saveCredential, verifyIntegration } from "@/lib/integrations/credentials";
 import { getIntegration } from "@/lib/integrations/registry";
@@ -21,6 +31,11 @@ export async function saveIntegrationAction(_prev: ActionResult | null, form: Fo
   const user = await requireUser();
   const def = getIntegration(String(form.get("provider")));
   if (!def?.available) return { ok: false, message: "Intégration inconnue ou indisponible." };
+  // On a shared instance, only the owner may point the server at a network address of their choice
+  // (the OpenClaw gateway lives on the server's own network): no one else can reach internal services.
+  if ((def.ownerOnly || def.id === "openclaw") && user.id !== (await getOwnerId())) {
+    return { ok: false, message: "Réservé au propriétaire de ce Robin." };
+  }
 
   const secret = secretSchema.safeParse(form.get("secret") ?? "");
   if (!secret.success) return { ok: false, message: "Clé invalide." };
@@ -33,6 +48,10 @@ export async function saveIntegrationAction(_prev: ActionResult | null, form: Fo
     }
     if (raw && f.type === "number" && !/^\d{1,5}$/.test(raw)) {
       return { ok: false, message: `${f.label} : nombre attendu.` };
+    }
+    // IMAP only: never let the server open a connection to any other port.
+    if (raw && def.id === "email" && f.key === "port" && !["993", "143"].includes(raw)) {
+      return { ok: false, message: "Port IMAP : 993 (conseillé) ou 143." };
     }
     if (raw && f.type === "email" && !z.email().safeParse(raw).success) {
       return { ok: false, message: `${f.label} : adresse invalide.` };
@@ -89,8 +108,8 @@ export async function createTestDraftAction(provider: string): Promise<ActionRes
       user.id,
       {
         to,
-        subject: "CarIn : brouillon de test",
-        text: "Ce brouillon a été créé par CarIn pour vérifier la connexion. Tu peux le supprimer.",
+        subject: "Robin : brouillon de test",
+        text: "Ce brouillon a été créé par Robin pour vérifier la connexion. Tu peux le supprimer.",
       },
       only,
     );
@@ -140,4 +159,46 @@ export async function removeAttachmentAction(id: string) {
   const user = await requireUser();
   await deleteResume(user.id, z.uuid().parse(id));
   revalidatePath("/settings/message");
+}
+
+/** Who to look for (talent acquisition, partners) and which calendar gets follow-ups. */
+export async function saveProspectingAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const people = form.getAll("people").filter(isPeopleTarget);
+  if (people.length === 0) return { ok: false, message: "Choisis au moins un type de personne." };
+  const calendar = z
+    .string()
+    .trim()
+    .max(80)
+    .safeParse(form.get("calendar") ?? "");
+  if (!calendar.success) return { ok: false, message: "Nom de calendrier trop long." };
+  await setPeopleTargets(user.id, people);
+  await setCalendarName(user.id, calendar.data);
+  revalidatePath("/settings", "layout");
+  return { ok: true, message: "Enregistré." };
+}
+
+/**
+ * Saves the Google OAuth client (id and secret) pasted in Key & Connect, so Gmail can be connected
+ * without editing .env.local. Instance-wide, so the owner only.
+ */
+export async function saveGoogleClientAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  if ((await getOwnerId()) !== user.id)
+    return { ok: false, message: "Seul le propriétaire de ce Robin peut configurer l'app Google." };
+  const clientId = String(form.get("clientId") ?? "").trim();
+  const secret = String(form.get("clientSecret") ?? "").trim();
+  if (/^AIza/.test(clientId) || /^AIza/.test(secret))
+    return {
+      ok: false,
+      message:
+        "C'est une clé API Google (AIza…) : elle ne donne pas accès à une boîte mail. Il faut un ID client OAuth (étape 3) et son secret.",
+    };
+  if (!/^[\w-]{10,120}\.apps\.googleusercontent\.com$/.test(clientId))
+    return { ok: false, message: "L'ID client finit par .apps.googleusercontent.com." };
+  if (secret.length < 10 || secret.length > 200 || /\s/.test(secret))
+    return { ok: false, message: "Secret client invalide (il commence en général par GOCSPX-)." };
+  await saveCredential(user.id, GOOGLE_CLIENT_PROVIDER, secret, { clientId });
+  revalidatePath("/settings");
+  return { ok: true, message: "App Google enregistrée. Tu peux te connecter avec Google." };
 }

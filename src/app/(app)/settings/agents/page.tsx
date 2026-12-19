@@ -9,8 +9,7 @@ import { listGatewayAgents } from "@/lib/openclaw/client";
 
 async function gatewayAgents(userId: string): Promise<{ agents: string[] | null; error?: string }> {
   const cred = await resolveCredential(userId, getIntegration("openclaw")!);
-  if (!cred.secret)
-    return { agents: null, error: "OpenClaw n'est pas encore connecté (onglet Connexions, ligne Agents)." };
+  if (!cred.secret) return { agents: null, error: "OpenClaw n'est pas encore connecté (Key & Connect, ligne Agents)." };
   try {
     return { agents: await listGatewayAgents({ gatewayUrl: cred.config.gatewayUrl, token: cred.secret }) };
   } catch {
@@ -20,7 +19,7 @@ async function gatewayAgents(userId: string): Promise<{ agents: string[] | null;
 
 const SETUP = [
   {
-    label: "Dans le dossier de CarIn, crée les agents (le modèle utilisé est celui de ton OpenClaw, modifiable) :",
+    label: "Dans le dossier de Robin, crée les agents (le modèle utilisé est celui de ton OpenClaw, modifiable) :",
     command: "CAREEROS_AGENT_MODEL=anthropic/claude-sonnet-5-5 ./openclaw/install.sh",
   },
   {
@@ -28,7 +27,7 @@ const SETUP = [
     command: "openclaw config set gateway.http.endpoints.chatCompletions.enabled true && openclaw daemon restart",
   },
   {
-    label: "Lance « openclaw dashboard », copie le token du gateway et colle-le dans Paramètres > Connexions > Agents.",
+    label: "Lance « openclaw dashboard », copie le token du gateway et colle-le dans Key & Connect > Agents.",
   },
 ];
 
@@ -39,9 +38,9 @@ export default async function AgentsPage() {
   return (
     <div className="max-w-3xl">
       <p className="text-sm text-muted-foreground">
-        Une action CarIn = un agent OpenClaw dédié, avec ses propres permissions. Les agents tournent sur{" "}
+        Une action Robin = un agent OpenClaw dédié, avec ses propres permissions. Les agents tournent sur{" "}
         <span className="text-foreground">ton</span> OpenClaw, avec <span className="text-foreground">tes</span> clés
-        d&apos;IA : CarIn n&apos;héberge aucun agent et ne paie rien à ta place. Toute action à effet externe (email,
+        d&apos;IA : Robin n&apos;héberge aucun agent et ne paie rien à ta place. Toute action à effet externe (email,
         candidature, CV) attend ton approbation.
       </p>
 

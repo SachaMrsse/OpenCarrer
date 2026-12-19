@@ -1,4 +1,4 @@
-export interface SearchQuery {
+interface SearchQuery {
   query: string;
   numResults?: number;
   category?: "company" | "people" | "news";
@@ -7,6 +7,8 @@ export interface SearchQuery {
   excludeDomains?: string[];
   /** Characters of page text to return with each result (0 = none). */
   textChars?: number;
+  /** Only pages published after this date (ISO), for fresh job posts. */
+  startPublishedDate?: string;
 }
 
 export interface SearchResult {
@@ -17,7 +19,7 @@ export interface SearchResult {
   favicon?: string;
 }
 
-export interface ContentsResult {
+interface ContentsResult {
   url: string;
   title?: string;
   text?: string;

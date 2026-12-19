@@ -32,10 +32,10 @@ export const TASKS = {
     needsOffer: false,
   },
   linkedin: {
-    label: "Note LinkedIn",
+    label: "Premier message LinkedIn",
     group: "direct",
-    gives: "L'entreprise et la personne",
-    gets: "Une note de connexion de 300 caractères maximum.",
+    gives: "La personne, son poste, et ce que vous avez en commun",
+    gets: "Un message court qui demande un appel de 10 min, pas un poste.",
     needsOffer: false,
   },
   ask: {
@@ -74,7 +74,7 @@ export interface AssistantInput {
   recipient?: string;
   offer?: string;
   question?: string;
-  /** What CarIn already knows about the company (filled server-side from the CRM). */
+  /** What Robin already knows about the company (filled server-side from the CRM). */
   companyInfo?: string;
 }
 
@@ -97,8 +97,20 @@ const FORMAT: Record<Task, string> = {
     "Première ligne : « Objet : … », un objet court qui donne envie d'ouvrir, sans le mot « candidature ».",
     "Termine par une demande d'échange court et la signature avec les coordonnées fournies.",
   ].join("\n"),
-  linkedin:
-    "Rédige une note de connexion LinkedIn de 300 caractères maximum, espaces compris. Indique le nombre de caractères à la fin entre parenthèses.",
+  // Networking first message: the goal is a 10-minute call with one person, not a job.
+  linkedin: [
+    "Rédige un premier message LinkedIn à UNE personne, de 300 caractères maximum, espaces compris. Le but est d'obtenir un appel de 10 minutes, pas de demander un poste.",
+    "Structure, en 4 ou 5 lignes courtes :",
+    "1. « Bonjour » (avec le prénom si tu l'as).",
+    "2. Un point précis sur la personne tiré de <entreprise> ou du destinataire (son rôle, son équipe, sa ville, son école), posé comme une question simple : « C'est toujours le cas ? ».",
+    "3. Le point commun réel avec le candidat (même ville, même école, même secteur) et une phrase sur qui il est, seulement si le profil le dit.",
+    "4. L'envie d'échanger sur SON expérience, puis une demande concrète : « Vous seriez disponible pour un appel de 10 min cette semaine ? ».",
+    "5. « À bientôt, » puis le prénom du candidat.",
+    "Pas de pièce jointe, pas de CV, pas de flatterie. Si aucun point commun n'existe dans les données, appuie-toi sur un fait précis de son parcours.",
+    "Exemple du ton attendu (ne le recopie pas) :",
+    "« Bonjour\nJ'ai vu que vous étiez de Nantes, en financements structurés chez Caisse d'Epargne. C'est toujours le cas ?\nJe suis aussi de Nantes, en dernière année à Audencia. J'aimerais beaucoup échanger avec vous sur votre expérience en financements structurés.\nVous seriez disponible pour un appel de 10min cette semaine ?\nÀ bientôt,\nEnzo »",
+    "Indique le nombre de caractères à la fin entre parenthèses.",
+  ].join("\n"),
   answer:
     "Réponds à la question de formulaire de façon convaincante et précise, en 80 à 150 mots, avec les mots-clés de l'offre. Réponds directement, sans reformuler la question.",
   ask: "Réponds à la demande de façon structurée et concrète. Si la demande porte sur une offre, dis honnêtement ce qui colle et ce qui manque.",
@@ -107,7 +119,7 @@ const FORMAT: Record<Task, string> = {
 export function buildSystemPrompt(task: Task, language: Language) {
   const lang = language === "fr" ? "français" : "English";
   return [
-    "Tu es CarIn, l'assistant de candidature du candidat décrit dans <candidat>.",
+    "Tu es Robin, l'assistant de candidature du candidat décrit dans <candidat>.",
     `Langue de la réponse : ${lang}.`,
     "Règles non négociables :",
     "- N'utilise QUE les faits du profil. N'invente aucune expérience, aucun chiffre, aucune compétence, aucun diplôme.",

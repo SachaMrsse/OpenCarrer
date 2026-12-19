@@ -6,7 +6,7 @@ import { ImportPanel } from "./import-panel";
 export function ImportSection() {
   const router = useRouter();
   return (
-    <div className="mb-8">
+    <div>
       <ImportPanel onDone={() => router.refresh()} />
     </div>
   );

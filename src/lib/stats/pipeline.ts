@@ -2,25 +2,37 @@
 import type { Status } from "./funnel";
 
 export const LANES: { id: string; label: string; statuses: Status[] }[] = [
-  { id: "todo", label: "À envoyer", statuses: ["discovered", "saved", "to_apply", "preparing"] },
-  { id: "waiting", label: "En attente de réponse", statuses: ["applied"] },
+  // Offers Robin found (or you saved), each with a fit score: pick the ones worth applying to.
+  { id: "interesting", label: "Intéressant", statuses: ["discovered", "saved"] },
+  { id: "todo", label: "À envoyer", statuses: ["to_apply", "preparing"] },
+  { id: "waiting", label: "Envoyé", statuses: ["applied"] },
+  // They answered, but later: "come back in December". A date goes with it, and the calendar.
+  { id: "reply", label: "Réponse", statuses: ["screening"] },
   {
     id: "talks",
-    label: "En discussion",
-    statuses: ["screening", "interview", "technical_interview", "final_interview", "team_matching"],
+    label: "Appel",
+    statuses: ["interview", "technical_interview", "final_interview", "team_matching"],
   },
-  { id: "offers", label: "Offres", statuses: ["offer", "accepted", "declined"] },
-  { id: "closed", label: "Terminées", statuses: ["rejected", "withdrawn", "no_response"] },
+  { id: "offers", label: "Offre", statuses: ["offer", "accepted", "declined"] },
+  { id: "closed", label: "Non", statuses: ["rejected", "withdrawn", "no_response"] },
 ];
 
-export type LaneId = "todo" | "waiting" | "talks" | "offers" | "closed";
+export type LaneId = "interesting" | "todo" | "waiting" | "reply" | "talks" | "offers" | "closed";
 
 export function laneOf(status: Status): LaneId {
   return (LANES.find((l) => l.statuses.includes(status))?.id ?? "todo") as LaneId;
 }
 
 /** Display order of a list: live conversations first, then offers, waiting, to send, closed. */
-export const LANE_PRIORITY: Record<LaneId, number> = { talks: 0, offers: 1, waiting: 2, todo: 3, closed: 4 };
+export const LANE_PRIORITY: Record<LaneId, number> = {
+  talks: 0,
+  offers: 1,
+  reply: 2,
+  waiting: 3,
+  todo: 4,
+  interesting: 5,
+  closed: 6,
+};
 
 const NOT_SENT: Status[] = ["discovered", "saved", "to_apply", "preparing"];
 const ANSWERED: Status[] = [

@@ -35,7 +35,7 @@ export async function verifyOpenClaw(conn: OpenClawConnection): Promise<VerifyRe
     const careerAgents = agents.filter((a) => a.startsWith("careeros-"));
     return {
       status: "connected",
-      message: `Gateway joignable. ${agents.length} agents visibles, dont ${careerAgents.length} agents CarIn.`,
+      message: `Gateway joignable. ${agents.length} agents visibles, dont ${careerAgents.length} agents Robin.`,
       details: { agents: careerAgents },
     };
   } catch (err) {
@@ -50,22 +50,4 @@ export async function verifyOpenClaw(conn: OpenClawConnection): Promise<VerifyRe
     if (res) return statusFromResponse(res, "OpenClaw");
     return networkError(err, "OpenClaw (le gateway est-il lancé ?)");
   }
-}
-
-/** Runs one turn on a given agent. sessionUser keeps a conversation in one OpenClaw session. */
-export async function runAgent(
-  conn: OpenClawConnection,
-  agentId: string,
-  messages: { role: "user" | "assistant" | "system"; content: string }[],
-  sessionUser?: string,
-): Promise<string> {
-  const res = await fetch(`${base(conn.gatewayUrl)}/v1/chat/completions`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${conn.token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: `openclaw/${agentId}`, messages, user: sessionUser }),
-    signal: AbortSignal.timeout(300_000),
-  });
-  if (!res.ok) throw new Error(`OpenClaw agent ${agentId}: HTTP ${res.status}`);
-  const json = (await res.json()) as { choices: { message: { content: string } }[] };
-  return json.choices[0]?.message.content ?? "";
 }

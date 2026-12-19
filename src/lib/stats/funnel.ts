@@ -39,7 +39,7 @@ const INTERVIEW_STAGES: Status[] = [
   "declined",
 ];
 
-export const NODE_LABELS: Record<string, string> = {
+const NODE_LABELS: Record<string, string> = {
   applications: "Candidatures",
   pending: "En attente",
   no_response: "Sans réponse",
@@ -66,7 +66,7 @@ const SENT_EVIDENCE: Status[] = ["applied", ...INTERVIEW_STAGES];
  * Sent = it reached "applied" or a later stage. A terminal status alone
  * (withdrawn, rejected, no_response) does not prove it: saved → withdrawn was never sent.
  */
-export function isSent(app: FunnelApplication) {
+function isSent(app: FunnelApplication) {
   return SENT_EVIDENCE.some((s) => app.reached.includes(s) || app.status === s);
 }
 

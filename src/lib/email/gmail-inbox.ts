@@ -1,0 +1,231 @@
+import "server-only";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
+import { getIntegration } from "@/lib/integrations/registry";
+import { MissingIntegrationError, recordVerification, resolveCredential } from "@/lib/integrations/credentials";
+import { googleAccess } from "./google";
+
+// The Gmail inbox, filtered: only mails sent by a contact of the user, or from the domain of one
+// of their companies. Everything else (newsletters, personal mail) never reaches Robin.
+
+const GMAIL_READ_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
+const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
+const PAGE_SIZE = 20;
+const EXPIRED = "Autorisation Gmail expirée : reconnecte-toi avec Google dans Key & Connect.";
+
+// Webmail domains: a contact at gmail.com does not make every gmail.com sender relevant.
+const FREE_MAIL = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "outlook.com",
+  "hotmail.com",
+  "hotmail.fr",
+  "live.com",
+  "live.fr",
+  "yahoo.com",
+  "yahoo.fr",
+  "icloud.com",
+  "me.com",
+  "orange.fr",
+  "free.fr",
+  "wanadoo.fr",
+  "laposte.net",
+  "proton.me",
+  "protonmail.com",
+]);
+
+interface TrackedMail {
+  id: string;
+  threadId: string;
+  subject: string;
+  snippet: string;
+  fromName: string;
+  fromAddress: string;
+  receivedAt: string;
+  unread: boolean;
+  company: { id: string; name: string } | null;
+  contact: { id: string; name: string } | null;
+}
+
+/** Gmail connected, and with the read permission (older connections only had "compose"). */
+export async function gmailInboxState(userId: string): Promise<"ready" | "missing" | "needs_read"> {
+  const c = await resolveCredential(userId, getIntegration("gmail")!);
+  if (!c.secret || c.source !== "user") return "missing";
+  return (c.config.scopes ?? "").includes(GMAIL_READ_SCOPE) ? "ready" : "needs_read";
+}
+
+async function withGmail<T>(userId: string, fn: (token: string) => Promise<T>): Promise<T> {
+  const c = await resolveCredential(userId, getIntegration("gmail")!);
+  if (!c.secret || c.source !== "user") throw new MissingIntegrationError("Connecte Gmail dans Key & Connect.");
+  let token: string;
+  try {
+    token = await googleAccess(c.secret);
+  } catch (err) {
+    if ((err as { code?: string }).code === "invalid_grant") {
+      await recordVerification(userId, "gmail", { status: "requires_authorization", message: EXPIRED });
+      throw new MissingIntegrationError(EXPIRED);
+    }
+    throw err;
+  }
+  return fn(token);
+}
+
+async function gmailGet<T>(token: string, path: string): Promise<T> {
+  const res = await fetch(`${GMAIL}${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) {
+    const detail = ((await res.json().catch(() => ({}))) as { error?: { message?: string } }).error?.message;
+    throw new Error(`Gmail : ${detail ?? `HTTP ${res.status}`}`);
+  }
+  return (await res.json()) as T;
+}
+
+/** Who counts: every contact address, and the domain of every company that has one. */
+async function trackedSenders(userId: string) {
+  const rows = await db
+    .select({
+      contactId: schema.contacts.id,
+      contactName: schema.contacts.fullName,
+      email: schema.contacts.email,
+      companyId: schema.companies.id,
+      companyName: schema.companies.name,
+      domain: schema.companies.domain,
+    })
+    .from(schema.contacts)
+    .leftJoin(schema.companies, eq(schema.companies.id, schema.contacts.companyId))
+    .where(
+      and(
+        eq(schema.contacts.userId, userId),
+        eq(schema.contacts.isDemo, false),
+        isNotNull(schema.contacts.email),
+        sql`${schema.contacts.emailStatus} <> 'invalid'`,
+      ),
+    );
+  const byEmail = new Map<string, (typeof rows)[number]>();
+  const byDomain = new Map<string, { id: string; name: string }>();
+  for (const r of rows) {
+    const email = r.email!.toLowerCase();
+    byEmail.set(email, r);
+    const domain = (r.domain || email.split("@")[1] || "").toLowerCase().replace(/^www\./, "");
+    if (r.companyId && domain && !FREE_MAIL.has(domain))
+      byDomain.set(domain, { id: r.companyId, name: r.companyName! });
+  }
+  // Domains cover their people; webmail contacts are listed one by one.
+  const terms = [...byDomain.keys(), ...[...byEmail.keys()].filter((e) => FREE_MAIL.has(e.split("@")[1] ?? ""))].slice(
+    0,
+    300,
+  );
+  return { byEmail, byDomain, terms };
+}
+
+const header = (headers: { name: string; value: string }[], name: string) =>
+  headers.find((h) => h.name.toLowerCase() === name.toLowerCase())?.value ?? "";
+
+function parseFrom(raw: string) {
+  const m = raw.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
+  const address = (m ? m[2] : raw).trim().toLowerCase();
+  return { name: (m?.[1] ?? "").trim() || address, address };
+}
+
+/** One page of tracked mail, newest first. `pageToken` comes from the previous page. */
+export async function listTrackedMail(userId: string, opts: { pageToken?: string; unread?: boolean } = {}) {
+  const { byEmail, byDomain, terms } = await trackedSenders(userId);
+  if (terms.length === 0) return { items: [] as TrackedMail[], next: null as string | null, tracked: 0 };
+  const q = `from:(${terms.join(" OR ")}) -in:sent -in:drafts -in:spam -in:trash${opts.unread ? " is:unread" : ""}`;
+  return withGmail(userId, async (token) => {
+    const params = new URLSearchParams({ q, maxResults: String(PAGE_SIZE) });
+    if (opts.pageToken) params.set("pageToken", opts.pageToken);
+    const list = await gmailGet<{ messages?: { id: string }[]; nextPageToken?: string }>(token, `/messages?${params}`);
+    const items = await Promise.all(
+      (list.messages ?? []).map(async ({ id }) => {
+        const m = await gmailGet<{
+          id: string;
+          threadId: string;
+          snippet: string;
+          internalDate: string;
+          labelIds?: string[];
+          payload: { headers: { name: string; value: string }[] };
+        }>(token, `/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`);
+        const from = parseFrom(header(m.payload.headers, "From"));
+        const contact = byEmail.get(from.address);
+        const company =
+          contact?.companyId != null
+            ? { id: contact.companyId, name: contact.companyName! }
+            : (byDomain.get(from.address.split("@")[1] ?? "") ?? null);
+        return {
+          id: m.id,
+          threadId: m.threadId,
+          subject: header(m.payload.headers, "Subject").trim() || "(sans objet)",
+          snippet: decodeEntities(m.snippet ?? ""),
+          fromName: contact?.contactName ?? from.name,
+          fromAddress: from.address,
+          receivedAt: new Date(Number(m.internalDate)).toISOString(),
+          unread: (m.labelIds ?? []).includes("UNREAD"),
+          company,
+          contact: contact ? { id: contact.contactId, name: contact.contactName } : null,
+        } satisfies TrackedMail;
+      }),
+    );
+    return { items, next: list.nextPageToken ?? null, tracked: terms.length };
+  });
+}
+
+const decodeEntities = (s: string) =>
+  s
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+
+interface Part {
+  mimeType: string;
+  body?: { data?: string };
+  parts?: Part[];
+  headers?: { name: string; value: string }[];
+}
+
+function findBody(p: Part, type: string): string | null {
+  if (p.mimeType === type && p.body?.data) return Buffer.from(p.body.data, "base64url").toString("utf8");
+  for (const c of p.parts ?? []) {
+    const hit = findBody(c, type);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+export const isGmailId = (id: string) => /^[a-f0-9]{10,32}$/i.test(id);
+
+/** One message, only if it comes from a tracked sender (no reading arbitrary mail by id). */
+export async function getTrackedMail(userId: string, id: string) {
+  const { byEmail, byDomain } = await trackedSenders(userId);
+  return withGmail(userId, async (token) => {
+    const m = await gmailGet<{ id: string; threadId: string; internalDate: string; payload: Part }>(
+      token,
+      `/messages/${id}?format=full`,
+    );
+    const headers = m.payload.headers ?? [];
+    const from = parseFrom(header(headers, "From"));
+    const contact = byEmail.get(from.address);
+    const company =
+      contact?.companyId != null
+        ? { id: contact.companyId, name: contact.companyName! }
+        : (byDomain.get(from.address.split("@")[1] ?? "") ?? null);
+    if (!contact && !company) return null;
+    const html = findBody(m.payload, "text/html");
+    return {
+      subject: header(headers, "Subject").trim() || "(sans objet)",
+      fromName: contact?.contactName ?? from.name,
+      fromAddress: from.address,
+      to: header(headers, "To"),
+      receivedAt: new Date(Number(m.internalDate)).toISOString(),
+      body: html
+        ? { contentType: "html" as const, content: html }
+        : { contentType: "text" as const, content: findBody(m.payload, "text/plain") ?? "" },
+      webLink: `https://mail.google.com/mail/u/0/#all/${m.threadId}`,
+      company,
+    };
+  });
+}

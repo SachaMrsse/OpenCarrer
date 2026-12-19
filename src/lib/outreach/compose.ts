@@ -10,6 +10,7 @@ import { getIntegration } from "@/lib/integrations/registry";
 import { exaProvider } from "@/lib/search/providers/exa";
 import { pickDecisionMaker } from "./targets";
 import {
+  applicationSubject,
   composeEmail,
   firstName,
   hookInput,
@@ -20,7 +21,12 @@ import {
   type NewsItem,
 } from "./template";
 
+import { cleanAiText } from "@/lib/text/clean";
+import { contactLine, searchSentence } from "@/lib/profile/search";
+
 const { contacts, profiles, emailDrafts } = schema;
+
+const lowerFirst = (s: string) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 
 /** Recent news about the company (1 Exa search). Empty when Exa is not connected or finds nothing. */
 async function companyNews(userId: string, name: string, domain: string | null): Promise<NewsItem[]> {
@@ -45,7 +51,7 @@ async function companyNews(userId: string, name: string, domain: string | null):
 /**
  * Prepares the email for one company: the person to write to (talent acquisition or HR first),
  * the user's template in the right language, and a hook written from the company's news.
- * Stored as a CarIn draft; nothing leaves until the user sends it or puts it in the mailbox.
+ * Stored as a Robin draft; nothing leaves until the user sends it or puts it in the mailbox.
  */
 export async function composeOutreach(userId: string, companyId: string, force?: Lang) {
   const company = await getCompany(userId, companyId);
@@ -58,15 +64,16 @@ export async function composeOutreach(userId: string, companyId: string, force?:
   if (!to?.email || to.emailStatus === "invalid") throw new Error("Aucune adresse utilisable pour cette entreprise.");
 
   const language = force ?? pickLanguage(company.country);
-  const [settings, [profile], news, ai, resume] = await Promise.all([
+  const [settings, [profile], [me], news, ai, resume] = await Promise.all([
     getOutreachSettings(userId),
     db.select().from(profiles).where(eq(profiles.userId, userId)),
+    db.select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, userId)),
     companyNews(userId, company.name, company.domain),
     resolveAI(userId),
     pickResume(userId, language),
   ]);
 
-  let hook = { objet: "", accroche: "" };
+  let hook = { objet: "", accroche: "", interet: "", domaine: "" };
   let generatedBy = "Modèle";
   if (ai) {
     const candidate = profile?.targetRoles?.join(", ") ?? "";
@@ -77,19 +84,56 @@ export async function composeOutreach(userId: string, companyId: string, force?:
         maxTokens: 400,
         messages: [{ role: "user", content: hookInput(company.name, candidate, news, company.notes) }],
       });
-      hook = parseHook(res.text);
+      const h = parseHook(res.text);
+      hook = {
+        objet: cleanAiText(h.objet),
+        accroche: cleanAiText(h.accroche),
+        interet: cleanAiText(h.interet),
+        // Only a role the profile lists (the AI picks it, it does not invent one).
+        domaine: profile?.targetRoles?.find((r) => r.toLowerCase() === (h.domaine ?? "").toLowerCase()) ?? "",
+      };
       generatedBy = `Modèle + ${ai.provider.name}`;
     } catch {
       // No hook: the generic template still reads well.
     }
   }
-  const fallbackSubject =
-    language === "fr" ? `Rejoindre ${company.name} en stage` : `Joining ${company.name} as an intern`;
+  // "Candidature spontanée | Stage Venture capital | Jane Doe": clear, findable, personal.
+  const fallbackSubject = applicationSubject(language, {
+    type: profile?.searchType,
+    field: hook.domaine || profile?.targetRoles?.[0],
+    name: me?.name ?? "",
+  });
   const { subject, body } = composeEmail(settings[language], {
     prenom: firstName(to.fullName),
     entreprise: company.name,
     accroche: hook.accroche,
-    objet: hook.objet || fallbackSubject,
+    interet: hook.interet,
+    // "Je recherche actuellement un stage de fin d'études de 6 mois..." (lower-cased first letter).
+    recherche:
+      searchSentence(
+        {
+          type: profile?.searchType,
+          detail: profile?.searchDetail,
+          start: profile?.searchStart,
+          duration: profile?.searchDuration,
+        },
+        language,
+      ) || lowerFirst(profile?.availability ?? ""),
+    nom: me?.name ?? "",
+    coordonnees: profile
+      ? contactLine(
+          {
+            phone: profile.phone,
+            phoneKind: profile.phoneKind,
+            email: profile.professionalEmail,
+            linkedinUrl: profile.linkedinUrl,
+            websiteUrl: profile.websiteUrl,
+          },
+          profile.signatureFields,
+        )
+      : "",
+    objet: fallbackSubject,
+    actu: hook.objet,
     poste: profile?.targetRoles?.[0] ?? "",
     presentation: profile?.summary ?? "",
   });

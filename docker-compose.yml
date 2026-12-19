@@ -5,13 +5,13 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: careeros
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-careeros}
-      POSTGRES_DB: careeros
+      POSTGRES_USER: robin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-robin}
+      POSTGRES_DB: robin
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U careeros"]
+      test: ["CMD-SHELL", "pg_isready -U robin"]
       interval: 5s
       retries: 10
 
@@ -20,7 +20,7 @@ services:
     command: ["pnpm", "db:migrate"]
     env_file: .env
     environment:
-      DATABASE_URL: postgres://careeros:${POSTGRES_PASSWORD:-careeros}@db:5432/careeros
+      DATABASE_URL: postgres://robin:${POSTGRES_PASSWORD:-robin}@db:5432/robin
     depends_on:
       db: { condition: service_healthy }
 
@@ -29,7 +29,7 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: postgres://careeros:${POSTGRES_PASSWORD:-careeros}@db:5432/careeros
+      DATABASE_URL: postgres://robin:${POSTGRES_PASSWORD:-robin}@db:5432/robin
       STORAGE_DIR: /app/storage
       # The local Claude CLI cannot run inside the container: use API keys.
       CLAUDE_CLI_ENABLED: "false"

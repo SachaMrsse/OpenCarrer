@@ -2,6 +2,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { DEFAULT_SETTINGS, type OutreachSettings } from "@/lib/outreach/template";
+import { isPeopleTarget, type PeopleTarget } from "@/lib/outreach/lookup-plan";
 
 export const WIDGETS = [
   { id: "stats", label: "Statistiques principales" },
@@ -9,8 +10,6 @@ export const WIDGETS = [
   { id: "todo", label: "Candidatures à finaliser" },
   { id: "recent", label: "Activité récente" },
 ] as const;
-
-export type WidgetId = (typeof WIDGETS)[number]["id"];
 
 export async function getHiddenWidgets(userId: string): Promise<string[]> {
   const rows = await db
@@ -76,6 +75,35 @@ export async function getOutreachSettings(userId: string): Promise<OutreachSetti
 
 export async function setOutreachSettings(userId: string, outreach: OutreachSettings) {
   const preferences = { ...(await readPreferences(userId)), outreach };
+  await db
+    .insert(schema.userSettings)
+    .values({ userId, preferences })
+    .onConflictDoUpdate({ target: schema.userSettings.userId, set: { preferences } });
+}
+
+/** Who Robin looks for on LinkedIn (talent acquisition, partners, or both). */
+export async function getPeopleTargets(userId: string): Promise<PeopleTarget[]> {
+  const saved = (await readPreferences(userId)).peopleTargets;
+  const valid = Array.isArray(saved) ? saved.filter(isPeopleTarget) : [];
+  return valid.length ? valid : ["talent", "partners"];
+}
+
+export async function setPeopleTargets(userId: string, targets: PeopleTarget[]) {
+  const preferences = { ...(await readPreferences(userId)), peopleTargets: targets };
+  await db
+    .insert(schema.userSettings)
+    .values({ userId, preferences })
+    .onConflictDoUpdate({ target: schema.userSettings.userId, set: { preferences } });
+}
+
+/** Name of the calendar (in the Mac's Calendar app) that receives follow-ups and calls. */
+export async function getCalendarName(userId: string): Promise<string> {
+  const saved = (await readPreferences(userId)).calendarName;
+  return typeof saved === "string" && saved.trim() ? saved.trim() : "Robin";
+}
+
+export async function setCalendarName(userId: string, name: string) {
+  const preferences = { ...(await readPreferences(userId)), calendarName: name.trim() || "Robin" };
   await db
     .insert(schema.userSettings)
     .values({ userId, preferences })

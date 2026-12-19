@@ -54,7 +54,7 @@ function Progress({ step }: { step: number }) {
           <span className={cn("block h-1 rounded-full", i + 1 <= step ? "bg-foreground" : "bg-border")} />
           <span
             className={cn(
-              "mt-2 block font-mono text-[10px] tracking-widest uppercase",
+              "mt-2 block text-[10px] tracking-widest uppercase",
               i + 1 === step ? "text-foreground" : "text-muted-foreground",
             )}
           >
@@ -84,7 +84,7 @@ export function AssistantForm({ companies, aiReady }: { companies: string[]; aiR
 
         {/* Step 1: one click on a card moves on. */}
         <section hidden={step !== 1} className="space-y-6">
-          <h2 className="text-2xl font-semibold tracking-tight">Que veux-tu préparer ?</h2>
+          <h2 className="font-display text-3xl tracking-tight">Que veux-tu préparer ?</h2>
           {GROUPS.map((g) => (
             <div key={g.id}>
               <p className="eyebrow mb-2">{g.label}</p>
@@ -124,7 +124,7 @@ export function AssistantForm({ companies, aiReady }: { companies: string[]; aiR
         <section hidden={step !== 2} className="space-y-5">
           <div>
             <p className="eyebrow mb-2">{t.label}</p>
-            <h2 className="text-2xl font-semibold tracking-tight">Le contexte</h2>
+            <h2 className="font-display text-3xl tracking-tight">Le contexte</h2>
             <p className="mt-1 text-sm text-muted-foreground">Tu donnes : {t.gives}.</p>
           </div>
           <Card className="space-y-4 p-5">
@@ -169,7 +169,7 @@ export function AssistantForm({ companies, aiReady }: { companies: string[]; aiR
             </div>
             {companies.length > 0 && (
               <p className="-mt-1 text-xs text-muted-foreground">
-                Si l&apos;entreprise est dans tes contacts, CarIn réutilise ce qu&apos;il sait déjà d&apos;elle.
+                Si l&apos;entreprise est dans tes contacts, Robin réutilise ce qu&apos;il sait déjà d&apos;elle.
               </p>
             )}
 
@@ -196,7 +196,7 @@ export function AssistantForm({ companies, aiReady }: { companies: string[]; aiR
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
                   placeholder={
-                    direct ? "Ex. Ils viennent de lever 5 M€. On a un contact en commun : Basel Hammoda." : undefined
+                    direct ? "Ex. Ils viennent de lever 5 M€. On a un contact en commun : Camille Martin." : undefined
                   }
                 />
                 {EXAMPLES[task] && (
@@ -234,9 +234,7 @@ export function AssistantForm({ companies, aiReady }: { companies: string[]; aiR
               <ArrowLeft className="size-4" /> Retour
             </Button>
             <div className="flex items-center gap-3">
-              {!aiReady && (
-                <span className="text-xs text-warning">Connecte une IA dans Paramètres &gt; Connexions.</span>
-              )}
+              {!aiReady && <span className="text-xs text-warning">Connecte une IA dans Key &amp; Connect.</span>}
               <Button type="submit" variant="ink" className="h-10 px-5" disabled={pending || !aiReady}>
                 Préparer {t.label.toLowerCase()} <ArrowRight className="size-4" />
               </Button>
@@ -250,18 +248,18 @@ export function AssistantForm({ companies, aiReady }: { companies: string[]; aiR
         <section className="space-y-5">
           <div>
             <p className="eyebrow mb-2">{t.label}</p>
-            <h2 className="text-2xl font-semibold tracking-tight">Le résultat</h2>
+            <h2 className="font-display text-3xl tracking-tight">Le résultat</h2>
           </div>
           <Card aria-live="polite" className="min-h-72">
             {pending ? (
               <div className="flex min-h-72 flex-col items-center justify-center gap-3 p-8 text-sm text-muted-foreground">
                 <span className="size-4 animate-spin rounded-full border-2 border-border border-t-foreground" />
-                CarIn rédige, 15 à 40 secondes.
+                Robin rédige, 15 à 40 secondes.
               </div>
             ) : state?.ok ? (
               <>
                 <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2">
-                  <span className="truncate font-mono text-[11px] text-muted-foreground">{state.model}</span>
+                  <span className="truncate text-[11px] text-muted-foreground">{state.model}</span>
                   <CopyButton text={state.text} />
                 </div>
                 <pre className="max-h-[65vh] overflow-auto px-5 py-5 font-sans text-sm leading-relaxed whitespace-pre-wrap">
@@ -275,7 +273,7 @@ export function AssistantForm({ companies, aiReady }: { companies: string[]; aiR
             )}
           </Card>
           <p className="text-xs text-muted-foreground">
-            CarIn n&apos;utilise que ton profil et ton CV : rien n&apos;est inventé, rien n&apos;est envoyé. Relis avant
+            Robin n&apos;utilise que ton profil et ton CV : rien n&apos;est inventé, rien n&apos;est envoyé. Relis avant
             de copier.
           </p>
           <div className="flex items-center justify-between gap-3">

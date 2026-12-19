@@ -31,10 +31,25 @@ const GROUPS: { title: string; need: string; ids: IntegrationId[] }[] = [
   { title: "Agents", need: "Fait travailler tes agents OpenClaw sur des listes entières.", ids: ["openclaw"] },
 ];
 
+// What each option asks for, in plain words, shown on its tile.
+const NEEDS: Record<string, string> = {
+  "claude-cli": "Ton abonnement Claude",
+  anthropic: "Une clé API",
+  openai: "Une clé API",
+  gemini: "Une clé API",
+  exa: "Une clé API",
+  hunter: "Une clé API",
+  gmail: "ID client + secret Google",
+  outlook: "Une app Microsoft",
+  email: "Mot de passe d'application",
+  openclaw: "Le token du gateway",
+};
+
 // What the person should do next, in plain words, for a need.
 function nextStep(
   title: string,
   items: { def: IntegrationDefinition; view: IntegrationView }[],
+  OAUTH_READY: Record<string, boolean>,
 ): { done: boolean; text: string } {
   const on = items.find((x) => x.view.status === "connected");
   if (on) {
@@ -43,13 +58,16 @@ function nextStep(
   }
   const refused = items.find((x) => x.view.status === "invalid_credentials");
   if (refused?.def.id === "email")
-    return { done: false, text: "Mot de passe refusé : il faut un mot de passe d'application Google, pas le tien." };
+    return {
+      done: false,
+      text: "L'ancienne connexion par mot de passe est refusée. Plus simple : choisis Gmail ci-dessous et suis les 4 étapes.",
+    };
   if (refused) return { done: false, text: `${refused.def.name} : clé refusée, vérifie-la.` };
   const hints: Record<string, string> = {
     "Intelligence artificielle": "Colle une clé Anthropic, OpenAI ou Gemini.",
     "Recherche web": "Colle ta clé Exa (exa.ai).",
     "Emails professionnels": "Colle ta clé Hunter (hunter.io/api-keys).",
-    "Boîte mail": items.some((x) => x.def.oauth?.ready())
+    "Boîte mail": items.some((x) => x.def.oauth && OAUTH_READY[x.def.id])
       ? "Connecte Gmail ou Outlook en un clic."
       : "Gmail en un clic demande une app Google (étapes ci-dessous), sinon un mot de passe d'application.",
     Agents: "Optionnel : colle le token de ton gateway OpenClaw.",
@@ -68,8 +86,13 @@ const DOT: Record<string, string> = {
 const OAUTH_ERRORS: Record<string, string> = {
   config: "La connexion n'est pas encore activée sur ce serveur : voir les étapes ci-dessous.",
   state: "La connexion a expiré, recommence.",
-  scope: "Coche l'accès « Gérer les brouillons et envoyer » sur l'écran Google, sinon CarIn ne peut rien préparer.",
-  access_denied: "Tu as refusé l'accès sur l'écran de connexion.",
+  scope: "Coche l'accès « Gérer les brouillons et envoyer » sur l'écran Google, sinon Robin ne peut rien préparer.",
+  access_denied:
+    "Accès refusé par Google. Si tu n'as rien refusé toi-même : ajoute ton adresse Gmail dans Google Cloud > Google Auth Platform > Audience > Utilisateurs test, puis réessaie.",
+  redirect_uri_mismatch:
+    "Google ne connaît pas l'adresse de retour de Robin. Dans Google Cloud > Clients > ton client (type Application Web), ajoute dans « URI de redirection autorisés » (pas « Origines JavaScript ») : {uri}, clique Enregistrer, attends 5 minutes puis réessaie.",
+  invalid_client:
+    "Google ne reconnaît pas cet ID client : vérifie-le à l'étape 4 (il finit par .apps.googleusercontent.com).",
 };
 
 export default async function ConnectionsPage({
@@ -86,19 +109,24 @@ export default async function ConnectionsPage({
     getAIPreference(user.id),
     resolveAI(user.id),
   ]);
+  // Whether each OAuth app (Google, Microsoft) is set up on this Robin.
+  const OAUTH_READY: Record<string, boolean> = Object.fromEntries(
+    await Promise.all(defs.filter((d) => d.oauth).map(async (d) => [d.id, await d.oauth!.ready()] as const)),
+  );
+  const isOwner = (await getOwnerId()) === user.id;
   const byId = new Map<string, { def: IntegrationDefinition; view: IntegrationView }>(
     defs.map((d, i) => [d.id, { def: d, view: views[i] }]),
   );
 
   return (
     <div className="max-w-4xl space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Tout est optionnel : CarIn fonctionne sans aucune connexion. Tes clés sont chiffrées sur ton serveur et ne
-        reviennent jamais dans le navigateur. Les coûts des fournisseurs sont à ta charge.
+      <p className="text-xs text-muted-foreground">
+        🔒 Tes clés sont chiffrées dans ta base, sur ton ordinateur : jamais dans le code ni sur GitHub. Une clé
+        enregistrée n&apos;est plus affichée, seulement ses 4 derniers caractères.
       </p>
       {err && (
         <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">
-          {OAUTH_ERRORS[err] ?? `Connexion impossible : ${err}`}
+          {(OAUTH_ERRORS[err] ?? `Connexion impossible : ${err}`).replace("{uri}", googleRedirectUri())}
         </p>
       )}
       <Card className="p-5">
@@ -107,12 +135,12 @@ export default async function ConnectionsPage({
           {GROUPS.map((g, i) => {
             const items = g.ids.map((id) => byId.get(id)).filter((x) => x !== undefined);
             if (items.length === 0) return null;
-            const step = nextStep(g.title, items);
+            const step = nextStep(g.title, items, OAUTH_READY);
             return (
               <li key={g.title} className="flex items-center gap-3 py-2.5 text-sm">
                 <span
                   className={cn(
-                    "grid size-6 shrink-0 place-items-center rounded-full font-mono text-[11px]",
+                    "grid size-6 shrink-0 place-items-center rounded-full text-[11px]",
                     step.done ? "bg-success text-white" : "border border-border text-muted-foreground",
                   )}
                 >
@@ -133,6 +161,8 @@ export default async function ConnectionsPage({
         const selected =
           items.find((x) => x.def.id === picked) ??
           (picked ? undefined : items.find((x) => x.view.status === "connected")) ??
+          // Nothing connected for the mailbox: Gmail is the easy way, open it.
+          (picked ? undefined : items.find((x) => x.def.id === "gmail")) ??
           (picked ? undefined : items.length === 1 ? items[0] : undefined);
         const isAI = g.ids.includes("anthropic");
         return (
@@ -159,16 +189,26 @@ export default async function ConnectionsPage({
                     <span className="flex items-center gap-2 text-sm font-medium">
                       <span className={cn("size-2 rounded-full", DOT[view.status])} />
                       {def.name}
+                      {def.id === "gmail" && view.status !== "connected" && (
+                        <span className="ml-auto rounded-full bg-primary/12 px-1.5 py-px text-[10px] font-medium text-primary">
+                          Conseillé
+                        </span>
+                      )}
                     </span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">
                       {inUse
-                        ? "Utilisée par CarIn"
+                        ? "Utilisée par Robin"
                         : view.status === "connected"
                           ? "Connecté"
-                          : def.oauth && !def.oauth.ready()
-                            ? "Indisponible ici"
-                            : "Non connecté"}
+                          : view.status === "invalid_credentials"
+                            ? "Refusé, à refaire"
+                            : def.oauth && !OAUTH_READY[def.id]
+                              ? "À configurer"
+                              : "Non connecté"}
                     </span>
+                    {view.status !== "connected" && NEEDS[def.id] && (
+                      <span className="mt-1 block text-[11px] text-muted-foreground/80">Il faut : {NEEDS[def.id]}</span>
+                    )}
                   </Link>
                 );
               })}
@@ -182,15 +222,21 @@ export default async function ConnectionsPage({
                 <select
                   id="aiProvider"
                   name="aiProvider"
-                  defaultValue={aiPreference === "claude-cli" && !cliVisible ? "auto" : aiPreference}
+                  defaultValue={
+                    items.some((x) => x.def.id === aiPreference && x.view.status === "connected")
+                      ? aiPreference
+                      : "auto"
+                  }
                   className="ui-select appearance-none pr-7 h-7 rounded-md border border-border bg-surface pl-2.5 text-xs text-foreground"
                 >
                   <option value="auto">Automatique (la première connectée)</option>
-                  {items.map(({ def }) => (
-                    <option key={def.id} value={def.id}>
-                      {def.name}
-                    </option>
-                  ))}
+                  {items
+                    .filter(({ view }) => view.status === "connected")
+                    .map(({ def }) => (
+                      <option key={def.id} value={def.id}>
+                        {def.name}
+                      </option>
+                    ))}
                 </select>
                 <Button type="submit" size="sm" variant="ghost" className="h-7">
                   Enregistrer
@@ -226,8 +272,9 @@ export default async function ConnectionsPage({
                     selected.def.oauth && {
                       provider: selected.def.oauth.provider,
                       start: selected.def.oauth.start,
-                      ready: selected.def.oauth.ready(),
+                      ready: OAUTH_READY[selected.def.id] ?? false,
                       redirect: selected.def.id === "gmail" ? googleRedirectUri() : microsoftRedirectUri(),
+                      canConfigure: isOwner,
                     }
                   }
                   view={selected.view}

@@ -1,20 +1,19 @@
-import { randomBytes } from "node:crypto";
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
-import { googleAuthUrl, googleConfigured } from "@/lib/email/google";
+import { canonicalStart, makeOAuthState } from "@/lib/email/oauth-state";
+import { googleAuthUrl, googleConfigured, googlePreflight, googleRedirectUri } from "@/lib/email/google";
 
 export async function GET(req: Request) {
   const session = await getSession();
   if (!session) return NextResponse.redirect(new URL("/login", req.url));
-  if (!googleConfigured()) return NextResponse.redirect(new URL("/settings?p=gmail&err=config", req.url));
-  const state = randomBytes(24).toString("base64url");
-  (await cookies()).set("google_oauth_state", state, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: new URL(req.url).protocol === "https:",
-    path: "/api/oauth/google",
-    maxAge: 600,
-  });
-  return NextResponse.redirect(googleAuthUrl(state));
+  if (!(await googleConfigured())) return NextResponse.redirect(new URL("/settings?p=gmail&err=config", req.url));
+  // The session cookie must live on the host Google sends the user back to (localhost vs 127.0.0.1).
+  const canonical = canonicalStart(req, googleRedirectUri());
+  if (canonical) return NextResponse.redirect(canonical);
+  // Catch a misconfigured client here, with a clear fix, instead of Google's bare 400 page.
+  const check = await googlePreflight();
+  if (check === "redirect_uri_mismatch" || check === "invalid_client")
+    return NextResponse.redirect(new URL(`/settings?p=gmail&err=${check}`, req.url));
+  const state = makeOAuthState(session.user.id, "google");
+  return NextResponse.redirect(await googleAuthUrl(state));
 }

@@ -1,12 +1,12 @@
 # Integrations
 
-All integrations are optional and independent. Configure them in **Paramètres > Connexions**: one row per need
+All integrations are optional and independent. Configure them in **Paramètres > Key & Connect**: one row per need
 (AI, web search, professional emails, mailbox, agents), and you pick a provider in each row.
 Statuses: Connecté, Non configuré, Non testé, Erreur de connexion, Identifiants invalides.
 
 ## AI: which one is used?
 
-"IA utilisée par CarIn" picks the provider. **Automatique** tries, in order: Claude subscription (CLI, owner
+"IA utilisée par Robin" picks the provider. **Automatique** tries, in order: Claude subscription (CLI, owner
 only, when enabled), Anthropic API key, OpenAI API key, Google Gemini API key.
 
 **Open-source default: API keys only.** The Claude CLI option is off (`CLAUDE_CLI_ENABLED=false`), hidden in the
@@ -19,7 +19,7 @@ The prompt goes through stdin; no shell is involved.
 
 1. Install Claude Code and log in once: `claude`, then `/login`.
 2. In `.env.local`: `CLAUDE_CLI_ENABLED=true` (optional `CLAUDE_CLI_PATH`).
-3. Restart CarIn. The card shows "Connecté" automatically (`claude --version`, no tokens used); only the
+3. Restart Robin. The card shows "Connecté" automatically (`claude --version`, no tokens used); only the
    instance owner (first account) can use it.
 
 The binary path is a server setting on purpose: it cannot be changed from the UI, so a logged-in user can never
@@ -36,18 +36,21 @@ the card. OpenAI-compatible local servers (Ollama, vLLM) can be added, see
 ## Gmail (Google OAuth)
 
 The simplest mailbox: one click, no app password, and it can both create drafts and send the
-emails the user clicks "Envoyer" on. Scope: `gmail.compose` only (it cannot read the inbox).
+emails the user clicks "Envoyer" on. Scope: `gmail.compose`. The Boîte mail page asks once for
+`gmail.readonly` to show replies from your contacts and companies only (nothing else is read).
 
-Whoever hosts CarIn creates one OAuth client, once:
+Whoever hosts Robin creates one OAuth client, once:
 
 1. console.cloud.google.com: create a project, enable **Gmail API**.
 2. Google Auth Platform (consent screen): type **External**, publishing status **Testing**, add your
    own address under **Test users** (up to 100 people, enough for a personal install).
 3. Clients: **Create OAuth client**, type **Web application**, authorized redirect URI
    `<NEXT_PUBLIC_APP_URL>/api/oauth/google/callback` (locally `http://localhost:3000/api/oauth/google/callback`).
-4. Put the client id and secret in `.env.local` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, restart.
+4. Paste the client id and secret in **Paramètres > Key & Connect > Gmail** (step 4). They are stored
+   encrypted, like the other keys. `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local` also work and
+   take precedence. A Google **API key** (`AIza…`) does not work for Gmail: it needs this OAuth client.
 
-Then Paramètres > Connexions > Gmail > "Se connecter avec Google". Google shows "app not verified"
+Then Paramètres > Key & Connect > Gmail > "Se connecter avec Google". Google shows "app not verified"
 for your own app in testing: Continue. In testing mode Google expires the authorization after 7 days;
 reconnect, or publish the app (Google asks for a verification for this scope when you do).
 
@@ -55,25 +58,58 @@ Gmail comes first when several mailboxes are connected.
 
 ## Outlook / Microsoft 365 (OAuth)
 
-Microsoft refuses passwords for IMAP since September 2024, so Outlook, Hotmail and Microsoft 365 mailboxes connect
-with "Se connecter avec Microsoft". CarIn asks for `Mail.ReadWrite` and `offline_access` to create drafts through
-Microsoft Graph. It never sends. The refresh token is encrypted like any other secret.
+Microsoft refuses passwords for IMAP since September 2024, so Microsoft 365 mailboxes connect with
+"Se connecter avec Microsoft": OAuth 2.0 authorization code flow with PKCE, run on the server.
 
-Each self-hosted instance registers its own app (free):
+- Delegated permissions only (the signed-in user's own mailbox): `User.Read`, `Mail.ReadWrite` (inbox and drafts),
+  `Mail.Send`, `offline_access`. No application permission, no access to other mailboxes.
+- The refresh token is encrypted (AES-256-GCM, `ENCRYPTION_KEY`) in `integration_credentials`. Access tokens exist
+  only during a server request and are never sent to the browser.
+- `state` (bound to the signed-in user) and the PKCE verifier live in httpOnly cookies for 10 minutes, used once.
+- Nothing is sent without a click on "Envoyer" (Boîte mail, or a spontaneous application batch you started).
+- Incoming HTML is sanitized, remote images are hidden until asked, and the message is shown in a sandboxed iframe
+  without scripts.
 
-1. entra.microsoft.com > App registrations > New registration. Supported accounts: "Any Entra ID tenant and
-   personal Microsoft accounts".
-2. Redirect URI (Web): `<NEXT_PUBLIC_APP_URL>/api/oauth/microsoft/callback`, e.g.
-   `http://localhost:3000/api/oauth/microsoft/callback`.
-3. Certificates & secrets > New client secret. Put the IDs in `.env.local`: `MICROSOFT_CLIENT_ID`,
-   `MICROSOFT_CLIENT_SECRET`, then restart.
+### Register the app in Microsoft Entra (once per Robin install)
 
-Some schools block third-party apps for their students: use a personal Outlook address or Gmail instead.
-When Outlook is connected, drafts go there; otherwise to the IMAP mailbox.
+1. Go to https://entra.microsoft.com > Identity > Applications > **App registrations** > **New registration**.
+   - Name: `Robin`.
+   - Supported account types: **Accounts in any organizational directory (Multitenant)** to connect any school or
+     company account, or **Single tenant** if it is your own Microsoft 365 organization.
+   - Redirect URI: platform **Web**, `http://localhost:3000/api/oauth/microsoft/callback` (in production:
+     `https://<your domain>/api/oauth/microsoft/callback`).
+2. On the app's **Overview**, copy the **Application (client) ID** and, for single tenant, the
+   **Directory (tenant) ID**.
+3. **Certificates & secrets** > **Client secrets** > **New client secret** (24 months). Copy the **Value** right away
+   (it is shown once).
+4. **API permissions** > **Add a permission** > **Microsoft Graph** > **Delegated permissions**: `User.Read`,
+   `Mail.ReadWrite`, `Mail.Send`, `offline_access`. Nothing else is needed.
+5. In `.env.local`:
+
+   ```
+   MICROSOFT_CLIENT_ID=<Application (client) ID>
+   MICROSOFT_CLIENT_SECRET=<secret Value>
+   MICROSOFT_TENANT_ID=organizations   # or your Directory (tenant) ID for single tenant
+   # MICROSOFT_REDIRECT_URI only if it differs from <NEXT_PUBLIC_APP_URL>/api/oauth/microsoft/callback
+   ```
+
+   Restart Robin (`pnpm dev`).
+
+6. In Robin: Paramètres > Key & Connect > Outlook > **Se connecter avec Microsoft**, or the Boîte mail page.
+
+### Schools and companies that block apps
+
+Many organizations (schools especially) do not let users consent to third-party apps. Microsoft then shows
+"Approval required" / `AADSTS65001` or `AADSTS90094`. Only an administrator of that organization can approve the app
+(Entra > Enterprise applications > Admin consent requests, or the admin consent URL
+`https://login.microsoftonline.com/<tenant>/adminconsent?client_id=<client id>`). Without that approval the
+mailbox cannot be connected: use Gmail instead.
+
+When Outlook is connected, drafts go there; sending uses Gmail first, then Outlook, then IMAP.
 
 ## Email (IMAP: Gmail, iCloud...)
 
-CarIn creates **drafts** in your mailbox (IMAP `APPEND` to the Drafts folder) and will read the inbox to
+Robin creates **drafts** in your mailbox (IMAP `APPEND` to the Drafts folder) and will read the inbox to
 detect replies. It never sends: you review and send from your mail app.
 
 | Provider | IMAP server            | App password                                                        |
@@ -91,7 +127,7 @@ Revoke the app password from your provider at any time.
 
 Contacts > "Importer Excel / CSV". Columns are detected from the header row (French or English: Prénom, Nom,
 Email, Société, Poste, LinkedIn, Site...) and can be corrected before import. A preview shows new rows,
-duplicates (same email, same LinkedIn, or same name + company, in the file or already in CarIn) and
+duplicates (same email, same LinkedIn, or same name + company, in the file or already in Robin) and
 incomplete rows. Companies are created on the way and matched by domain, then by name; personal mailbox domains
 (gmail.com, outlook.fr...) are never used as company domains. Imported emails are marked "Fourni par toi", not
 "Vérifié". Domains already in your CRM are passed to search providers as `excludeDomains`.
@@ -104,7 +140,7 @@ Columns from different tabs are aligned by meaning ("Fiabilite" and "Fiabilité 
 A row may name only the company: it becomes a followed company to prospect. Cells such as "À identifier" or "?"
 are treated as empty.
 
-CarIn keeps: company, website, decision maker, role, email and its reliability ("Publié" becomes "Trouvé",
+Robin keeps: company, website, decision maker, role, email and its reliability ("Publié" becomes "Trouvé",
 "Probable" becomes "Supposé", never "Vérifié"), LinkedIn, city, country, sector, target (GTM, VC...), priority,
 score, what the company does, the recent signal and the approach angle. The tab name sets the **category**:
 Émergentes, Reconnues, Très connues, Tech et labs (`src/lib/outreach/tiers.ts`). The country is filled only for
@@ -155,11 +191,11 @@ describe the candidate and nothing may be invented. The user reads and edits, th
 - **Mettre en brouillon**: saved in the mailbox Drafts folder (Gmail, IMAP or Outlook), Bcc kept.
 - **Passer**: left out of the list (tag `outreach-skip`), still in the targets.
 
-Nothing is ever sent without that click. Outlook is connected for drafts only.
+Nothing is ever sent without that click.
 
 ## Company email formats
 
-When one address of a company is known (`bradley.lafond@fundora.fr`), CarIn learns the format
+When one address of a company is known (`bradley.lafond@fundora.fr`), Robin learns the format
 (`{first}.{last}`, same syntax as Hunter's `pattern`) and stores it on the company. Every colleague
 with a name but no address gets one built from it, marked "guessed" (never "verified"). This runs
 after a contacts import, after a Hunter search and when a contact is added, and costs nothing.

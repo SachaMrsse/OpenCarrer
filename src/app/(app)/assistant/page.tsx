@@ -39,10 +39,10 @@ export default async function AssistantPage() {
       <PageHeader
         eyebrow="Assistant"
         title="Un document prêt pour chaque candidature"
-        description="Choisis ce que tu veux, donne l'entreprise ou l'offre, CarIn rédige à partir de ton profil. Rien n'est envoyé."
+        description="Choisis ce que tu veux, donne l'entreprise ou l'offre, Robin rédige à partir de ton profil. Rien n'est envoyé."
       />
       <div className="-mt-4 mb-8 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span>Ce que CarIn utilise :</span>
+        <span>Ce que Robin utilise :</span>
         {known.map((k) => (
           <span key={k.label} className="inline-flex items-center gap-1.5">
             <span className={k.ok ? "size-1.5 rounded-full bg-success" : "size-1.5 rounded-full bg-warning"} />
@@ -58,7 +58,7 @@ export default async function AssistantPage() {
       {runs.length > 0 && (
         <section className="mt-12">
           <h2 className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">Historique</h2>
-          <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+          <ul className="divide-y divide-dotted divide-border rounded-2xl ring-1 ring-border/60 bg-surface">
             {runs.map((r) => {
               const task = r.action.replace("assistant.", "") as Task;
               const input = (r.input ?? {}) as { company?: string };

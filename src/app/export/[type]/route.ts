@@ -5,7 +5,7 @@ const NAMES: Record<ExportType, string> = {
   applications: "candidatures",
   contacts: "personnes",
   companies: "entreprises",
-  all: "career-os",
+  all: "robin",
 };
 
 export async function GET(_req: Request, { params }: { params: Promise<{ type: string }> }) {

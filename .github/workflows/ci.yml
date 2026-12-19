@@ -8,7 +8,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      DATABASE_URL: postgres://careeros:careeros@localhost:5432/careeros
+      DATABASE_URL: postgres://robin:robin@localhost:5432/robin
       BETTER_AUTH_SECRET: ci-secret-not-used-in-production-000000
       ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     steps:

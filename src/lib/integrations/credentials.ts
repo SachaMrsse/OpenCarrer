@@ -184,7 +184,7 @@ export async function requireCredential(userId: string, provider: string): Promi
   if (!def) throw new MissingIntegrationError(`Intégration inconnue : ${provider}`);
   const cred = await resolveCredential(userId, def);
   if (cred.unreadable || !hasCredentials(def, cred, Boolean(cred.ownerAccess))) {
-    throw new MissingIntegrationError(`Connecte d'abord ${def.name} dans Paramètres > Connexions.`);
+    throw new MissingIntegrationError(`Connecte d'abord ${def.name} dans Key & Connect.`);
   }
   return cred;
 }

@@ -8,7 +8,7 @@ import { classifyRows, normalizeName, type ImportRow, type KnownData, type RowVe
 
 const { contacts, companies, applications } = schema;
 
-export async function loadKnown(userId: string): Promise<KnownData> {
+async function loadKnown(userId: string): Promise<KnownData> {
   const rows = await db
     .select({
       fullName: contacts.fullName,
@@ -73,7 +73,7 @@ export async function importContacts(userId: string, rows: ImportRow[], source: 
   const byDomain = new Map(existing.filter((c) => c.domain).map((c) => [c.domain!, c.id]));
   const byName = new Map(existing.map((c) => [normalizeName(c.name), c.id]));
 
-  // A target list also follows the companies CarIn already knew (duplicate rows included).
+  // A target list also follows the companies Robin already knew (duplicate rows included).
   if (opts.follow) {
     const known = new Set<string>();
     rows.forEach((r, i) => {
@@ -166,7 +166,7 @@ export async function importContacts(userId: string, rows: ImportRow[], source: 
     }
   });
 
-  // A target list also completes companies CarIn already knew: targeting fields are filled when empty,
+  // A target list also completes companies Robin already knew: targeting fields are filled when empty,
   // never overwritten.
   if (opts.follow) {
     for (const r of rows) {
@@ -188,7 +188,7 @@ export async function importContacts(userId: string, rows: ImportRow[], source: 
     }
   }
 
-  // A list often names a company slightly differently from what CarIn knows: merge them.
+  // A list often names a company slightly differently from what Robin knows: merge them.
   const merged = await mergeDuplicateCompanies(userId);
   // One known "prenom.nom@" address gives the format for everyone else at that company.
   const fromPattern = await fillFromPatterns(userId);
@@ -215,8 +215,14 @@ export async function listContacts(userId: string, q?: string, limit = 500) {
       linkedinUrl: contacts.linkedinUrl,
       source: contacts.source,
       confidence: contacts.confidence,
+      phone: contacts.phone,
+      phoneKind: contacts.phoneKind,
+      notes: contacts.notes,
       companyId: contacts.companyId,
       company: companies.name,
+      companyDomain: companies.domain,
+      companyCountry: companies.country,
+      companySector: companies.sector,
       isDemo: contacts.isDemo,
     })
     .from(contacts)
@@ -258,7 +264,14 @@ export async function listCompanies(userId: string, q?: string, followedOnly = f
       name: companies.name,
       domain: companies.domain,
       sector: companies.sector,
+      country: companies.country,
       location: companies.location,
+      website: companies.website,
+      tier: companies.tier,
+      priority: companies.priority,
+      notes: companies.notes,
+      intel: companies.intel,
+      tags: companies.tags,
       isDemo: companies.isDemo,
       isFavorite: companies.isFavorite,
       source: companies.source,

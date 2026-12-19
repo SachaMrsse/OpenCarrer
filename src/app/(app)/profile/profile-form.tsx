@@ -1,8 +1,20 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import {
+  SEARCH_DETAILS,
+  SEARCH_DURATIONS,
+  SEARCH_TYPES,
+  SIGNATURE_FIELDS,
+  contactLine,
+  detailFor,
+  searchSentence,
+  type SearchParts,
+} from "@/lib/profile/search";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Textarea } from "@/components/ui/input";
+import { Input, Label, Select, Textarea } from "@/components/ui/input";
+import { AIImprove } from "@/components/ui/ai-improve";
+import { PHONE_KINDS } from "@/lib/contacts/phone";
 import { TagInput } from "@/components/ui/tag-input";
 import { cn } from "@/lib/utils";
 import { saveProfileAction } from "./actions";
@@ -13,10 +25,14 @@ export interface ProfileValues {
   background: string;
   location: string;
   phone: string;
+  phoneKind: string;
   professionalEmail: string;
   linkedinUrl: string;
   websiteUrl: string;
   availability: string;
+  search: SearchParts;
+  signatureFields: string[];
+  name: string;
   targetLocations: string[];
   targetRoles: string[];
   targetSectors: string[];
@@ -24,9 +40,19 @@ export interface ProfileValues {
   languages: string[];
 }
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+function Section({
+  id,
+  title,
+  hint,
+  children,
+}: {
+  id?: string;
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="grid gap-x-10 gap-y-4 border-t border-border py-8 md:grid-cols-[200px_1fr]">
+    <section id={id} className="grid scroll-mt-6 gap-x-10 gap-y-4 border-t border-border py-8 md:grid-cols-[200px_1fr]">
       <div>
         <h2 className="text-sm font-medium">{title}</h2>
         {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
@@ -59,33 +85,8 @@ export function ProfileForm({ values: v }: { values: ProfileValues }) {
   const [state, action, pending] = useActionState(saveProfileAction, null);
   return (
     <form action={action} className="max-w-4xl">
-      <Section title="Identité" hint="Utilisée dans la signature des emails.">
-        <Field label="Titre" htmlFor="headline" wide>
-          <Input id="headline" name="headline" defaultValue={v.headline} />
-        </Field>
-        <Field label="Où tu es aujourd'hui" htmlFor="location">
-          <Input id="location" name="location" defaultValue={v.location} />
-        </Field>
-        <Field label="Téléphone" htmlFor="phone">
-          <Input id="phone" name="phone" defaultValue={v.phone} />
-        </Field>
-        <Field label="Email professionnel" htmlFor="professionalEmail">
-          <Input id="professionalEmail" name="professionalEmail" type="email" defaultValue={v.professionalEmail} />
-        </Field>
-        <Field label="LinkedIn" htmlFor="linkedinUrl">
-          <Input
-            id="linkedinUrl"
-            name="linkedinUrl"
-            defaultValue={v.linkedinUrl}
-            placeholder="https://www.linkedin.com/in/..."
-          />
-        </Field>
-        <Field label="Site / portfolio" htmlFor="websiteUrl" wide>
-          <Input id="websiteUrl" name="websiteUrl" defaultValue={v.websiteUrl} placeholder="https://..." />
-        </Field>
-      </Section>
-
       <Section
+        id="recherche"
         title="Ce que tu cherches"
         hint="Guide la découverte d'entreprises, d'offres et le ton des emails. Entrée pour ajouter."
       >
@@ -103,12 +104,51 @@ export function ProfileForm({ values: v }: { values: ProfileValues }) {
         <Field label="Secteurs" htmlFor="targetSectors" wide>
           <TagInput id="targetSectors" name="targetSectors" defaultValue={v.targetSectors} />
         </Field>
-        <Field label="Disponibilité" htmlFor="availability" wide>
-          <Input id="availability" name="availability" defaultValue={v.availability} />
-        </Field>
+        <SearchFields initial={v.search} />
       </Section>
 
-      <Section title="Compétences et langues">
+      <Section
+        id="identite"
+        title="Identité et signature"
+        hint="Ton titre et tes coordonnées. Coche ce qui doit apparaître sous ton nom, à la fin de chaque mail."
+      >
+        <Field label="Titre" htmlFor="headline" wide>
+          <Input id="headline" name="headline" defaultValue={v.headline} />
+          <AIImprove kind="headline" target="headline" className="mt-2" />
+        </Field>
+        <Field label="Où tu es aujourd'hui" htmlFor="location">
+          <Input id="location" name="location" defaultValue={v.location} />
+        </Field>
+        <Field label="Téléphone" htmlFor="phone">
+          <div className="flex gap-2">
+            <Select name="phoneKind" defaultValue={v.phoneKind} aria-label="Type de numéro" className="w-32 shrink-0">
+              {PHONE_KINDS.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.label}
+                </option>
+              ))}
+            </Select>
+            <Input id="phone" name="phone" type="tel" defaultValue={v.phone} placeholder="06 12 34 56 78" />
+          </div>
+        </Field>
+        <Field label="Email professionnel" htmlFor="professionalEmail">
+          <Input id="professionalEmail" name="professionalEmail" type="email" defaultValue={v.professionalEmail} />
+        </Field>
+        <Field label="LinkedIn" htmlFor="linkedinUrl">
+          <Input
+            id="linkedinUrl"
+            name="linkedinUrl"
+            defaultValue={v.linkedinUrl}
+            placeholder="https://www.linkedin.com/in/..."
+          />
+        </Field>
+        <Field label="Site / portfolio" htmlFor="websiteUrl" wide>
+          <Input id="websiteUrl" name="websiteUrl" defaultValue={v.websiteUrl} placeholder="https://..." />
+        </Field>
+        <SignatureFields v={v} />
+      </Section>
+
+      <Section id="competences" title="Compétences et langues">
         <Field label="Compétences" htmlFor="skills" wide>
           <TagInput id="skills" name="skills" defaultValue={v.skills} />
         </Field>
@@ -118,15 +158,18 @@ export function ProfileForm({ values: v }: { values: ProfileValues }) {
       </Section>
 
       <Section
+        id="presentation"
         title="Présentation"
-        hint="Quelques lignes que l'IA peut reprendre. Elle n'ajoute rien qui n'y soit pas."
+        hint="Quelques lignes que l'IA reprend dans tes mails. « Améliorer avec l'IA » réécrit sans rien inventer."
       >
         <div className="sm:col-span-2">
           <Textarea id="summary" name="summary" aria-label="Présentation" rows={6} defaultValue={v.summary} />
+          <AIImprove kind="summary" target="summary" className="mt-2" />
         </div>
       </Section>
 
       <Section
+        id="parcours"
         title="Parcours détaillé"
         hint="Expériences, projets, formation, avec les chiffres exacts. L'IA s'appuie dessus pour les CV, lettres et emails ciblés, sans relire ton PDF à chaque fois."
       >
@@ -137,8 +180,9 @@ export function ProfileForm({ values: v }: { values: ProfileValues }) {
             aria-label="Parcours détaillé"
             rows={18}
             defaultValue={v.background}
-            className="font-mono text-xs"
+            className="text-xs"
           />
+          <AIImprove kind="background" target="background" className="mt-2" />
         </div>
       </Section>
 
@@ -153,5 +197,144 @@ export function ProfileForm({ values: v }: { values: ProfileValues }) {
         )}
       </div>
     </form>
+  );
+}
+
+function SearchFields({ initial }: { initial: SearchParts }) {
+  const [p, setP] = useState<SearchParts>(initial);
+  const set = (k: keyof SearchParts) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setP((x) => {
+      const next = { ...x, [k]: e.target.value };
+      // A new type has its own choices: drop the ones that no longer fit.
+      if (k === "type") {
+        if (x.detail && !detailFor(next.type, x.detail)) next.detail = "";
+        if (x.duration && !(SEARCH_DURATIONS[next.type ?? ""] ?? []).includes(x.duration)) next.duration = "";
+      }
+      return next;
+    });
+  const sentence = searchSentence(p);
+  const details = SEARCH_DETAILS[p.type ?? ""] ?? [];
+  const durations = SEARCH_DURATIONS[p.type ?? ""] ?? [];
+  return (
+    <div className="space-y-4 sm:col-span-2">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Type de poste" htmlFor="searchType">
+          <Select id="searchType" name="searchType" value={p.type ?? ""} onChange={set("type")} className="w-full">
+            <option value="">Choisir…</option>
+            {SEARCH_TYPES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Précision (facultatif)" htmlFor="searchDetail">
+          {details.length > 0 ? (
+            <Select
+              id="searchDetail"
+              name="searchDetail"
+              value={detailFor(p.type, p.detail)?.id ?? ""}
+              onChange={set("detail")}
+              className="w-full"
+            >
+              <option value="">Aucune</option>
+              {details.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <Input
+              id="searchDetail"
+              name="searchDetail"
+              value={p.detail ?? ""}
+              onChange={set("detail")}
+              placeholder="en finance, en M&A…"
+            />
+          )}
+        </Field>
+        <Field label="À partir de" htmlFor="searchStart">
+          <Input id="searchStart" name="searchStart" type="month" value={p.start ?? ""} onChange={set("start")} />
+        </Field>
+        <Field label="Durée (facultatif)" htmlFor="searchDuration">
+          <Select
+            id="searchDuration"
+            name="searchDuration"
+            value={p.duration ?? ""}
+            onChange={set("duration")}
+            disabled={durations.length === 0}
+            className="w-full"
+          >
+            <option value="">{durations.length ? "Indifférente" : "Sans objet"}</option>
+            {durations.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+            {p.duration && !durations.includes(p.duration) && <option value={p.duration}>{p.duration}</option>}
+          </Select>
+        </Field>
+      </div>
+      <p className="rounded-xl bg-primary/5 px-4 py-3 text-sm ring-1 ring-primary/15">
+        <span className="text-xs text-muted-foreground">Dans tes mails : </span>
+        {sentence ? (
+          <>« Je recherche actuellement {sentence}. »</>
+        ) : (
+          <span className="text-muted-foreground">choisis un type de poste.</span>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function SignatureFields({ v }: { v: ProfileValues }) {
+  const [fields, setFields] = useState<string[]>(v.signatureFields);
+  const line = contactLine(
+    {
+      phone: v.phone,
+      phoneKind: v.phoneKind,
+      email: v.professionalEmail,
+      linkedinUrl: v.linkedinUrl,
+      websiteUrl: v.websiteUrl,
+    },
+    fields,
+  );
+  return (
+    <div className="space-y-3 sm:col-span-2">
+      <p className="text-sm font-medium">Me contacter par</p>
+      <div className="flex flex-wrap gap-2">
+        {SIGNATURE_FIELDS.map((f) => {
+          const on = fields.includes(f.id);
+          return (
+            <label
+              key={f.id}
+              className={cn(
+                "inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm ring-1 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-primary/40",
+                on
+                  ? "bg-primary text-primary-foreground ring-primary"
+                  : "bg-surface text-muted-foreground ring-border/70 hover:text-foreground",
+              )}
+            >
+              <input
+                type="checkbox"
+                name="signatureFields"
+                value={f.id}
+                checked={on}
+                onChange={() => setFields((x) => (on ? x.filter((y) => y !== f.id) : [...x, f.id]))}
+                className="sr-only"
+              />
+              {f.label}
+            </label>
+          );
+        })}
+      </div>
+      <div className="rounded-xl bg-surface px-4 py-3 text-sm leading-relaxed ring-1 ring-border/60">
+        <p className="mb-1 text-xs text-muted-foreground">Aperçu de la signature (après enregistrement)</p>
+        <p>Bien cordialement,</p>
+        <p>{v.name || "Ton nom"}</p>
+        <p className="text-muted-foreground">{line || "Aucune coordonnée cochée."}</p>
+      </div>
+    </div>
   );
 }

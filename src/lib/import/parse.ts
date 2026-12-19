@@ -2,8 +2,8 @@ import "server-only";
 import ExcelJS from "exceljs";
 import { detectColumns, normalizeHeader } from "./mapping";
 
-export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
-export const MAX_IMPORT_ROWS = 5000;
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+const MAX_IMPORT_ROWS = 5000;
 
 export interface Sheet {
   headers: string[];
@@ -77,7 +77,7 @@ function withTab(table: Sheet | null, tab: string): Sheet | null {
 
 /** Stacks several tables into one, aligning columns by header name. */
 export function mergeTables(tables: Sheet[]): Sheet {
-  // Columns are aligned by meaning when CarIn recognizes them ("Fiabilite" and "Fiabilité du mail"
+  // Columns are aligned by meaning when Robin recognizes them ("Fiabilite" and "Fiabilité du mail"
   // are the same field), otherwise by header name.
   const keyOf = (t: Sheet) => {
     const fields = new Map(Object.entries(detectColumns(t.headers)).map(([f, i]) => [i as number, `field:${f}`]));

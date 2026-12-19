@@ -35,6 +35,7 @@ export const exaProvider: SearchProvider = {
       includeDomains: q.includeDomains?.length ? q.includeDomains : undefined,
       excludeDomains: q.excludeDomains?.length && q.category !== "people" ? q.excludeDomains : undefined,
       contents: q.textChars ? { text: { maxCharacters: q.textChars } } : undefined,
+      startPublishedDate: q.startPublishedDate,
     });
     return json.results.map((r) => ({
       title: r.title ?? r.url,

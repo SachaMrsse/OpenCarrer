@@ -1,6 +1,6 @@
 // Provider-independent contract for text generation. Each provider declares its
 // own capabilities: never assume every model supports tools, vision, etc.
-export interface ChatMessage {
+interface ChatMessage {
   role: "user" | "assistant";
   content: string;
 }
@@ -13,19 +13,19 @@ export interface ChatRequest {
   signal?: AbortSignal;
 }
 
-export interface ChatResult {
+interface ChatResult {
   text: string;
   model: string;
   usage?: { inputTokens: number; outputTokens: number };
 }
 
-export interface ModelInfo {
+interface ModelInfo {
   id: string;
   label: string;
   contextWindow?: number;
 }
 
-export interface ProviderCapabilities {
+interface ProviderCapabilities {
   tools: boolean;
   vision: boolean;
   streaming: boolean;

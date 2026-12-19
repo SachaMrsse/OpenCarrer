@@ -13,7 +13,7 @@ function Group({ title, count, children }: { title: string; count: number; child
       <h2 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {title} <span className="tabular-nums">· {count}</span>
       </h2>
-      <ul className="divide-y divide-border rounded-lg border border-border bg-surface">{children}</ul>
+      <ul className="divide-y divide-dotted divide-border rounded-2xl ring-1 ring-border/60 bg-surface">{children}</ul>
     </section>
   );
 }

@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
+import { AIImprove } from "@/components/ui/ai-improve";
 import type { Lang, OutreachSettings } from "@/lib/outreach/template";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +30,7 @@ export function OutreachTemplateForm({ settings }: { settings: OutreachSettings 
         <div>
           <p className="eyebrow">Candidatures spontanées</p>
           <p className="mt-2 text-sm text-muted-foreground">
-            Un message de base, le même pour tous. CarIn ajoute seulement l&apos;objet et l&apos;accroche, écrits à
+            Un message de base, le même pour tous. Robin ajoute seulement l&apos;objet et l&apos;accroche, écrits à
             partir de l&apos;actualité de chaque entreprise. Français pour une entreprise en France, anglais sinon.
           </p>
         </div>
@@ -65,6 +66,7 @@ export function OutreachTemplateForm({ settings }: { settings: OutreachSettings 
                 required
                 className="leading-relaxed"
               />
+              <AIImprove kind={l.id === "en" ? "message_en" : "message_fr"} target={`${l.id}.body`} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={`${l.id}.signature`}>Signature</Label>
@@ -75,6 +77,7 @@ export function OutreachTemplateForm({ settings }: { settings: OutreachSettings 
                 rows={4}
                 className="font-mono text-[13px]"
               />
+              <AIImprove kind="signature" target={`${l.id}.signature`} />
             </div>
           </div>
         ))}

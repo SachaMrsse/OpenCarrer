@@ -27,3 +27,26 @@ describe("email patterns", () => {
     expect(p).toEqual({ pattern: "{first}.{last}", seen: 2 });
   });
 });
+
+describe("mail engineering, the README example", () => {
+  it("learns first name + last initial and applies it to a colleague", () => {
+    const p = companyPattern([{ email: "jane.d@acme.com", fullName: "Jane Doe" }], "acme.com");
+    expect(p?.pattern).toBe("{first}.{l}");
+    expect(applyPattern(p!.pattern, "Tim Parker", "acme.com")).toBe("tim.p@acme.com");
+  });
+});
+
+import { patternFromText } from "./email-pattern";
+
+describe("patternFromText", () => {
+  it("learns from a name next to the address", () => {
+    expect(patternFromText("Contact Jane Doe (jdoe@acme.co.nz) for media", "acme.co.nz")?.pattern).toBe("{f}{last}");
+  });
+  it("reads an unambiguous shape, skips shared boxes", () => {
+    expect(patternFromText("hello@acme.com · sam.lee@acme.com · kim.park@acme.com", "acme.com")).toEqual({
+      pattern: "{first}.{last}",
+      seen: 2,
+    });
+    expect(patternFromText("info@acme.com jobs@acme.com", "acme.com")).toBeNull();
+  });
+});

@@ -1,6 +1,6 @@
-# CarIn × OpenClaw
+# Robin × OpenClaw
 
-CarIn talks to your own OpenClaw gateway. Principle: **one agent = one action**.
+Robin talks to your own OpenClaw gateway. Principle: **one agent = one action**.
 Each action in the app (`companies.discover`, `outreach.draft`, ...) is routed to a dedicated agent with its own
 role and permissions. The mapping lives in `src/lib/openclaw/agents.ts`.
 
@@ -8,7 +8,7 @@ OpenClaw is optional: without it, everything except agent actions keeps working.
 
 ## How the app calls an agent
 
-The gateway exposes an OpenAI-compatible HTTP API. CarIn sends:
+The gateway exposes an OpenAI-compatible HTTP API. Robin sends:
 
 ```
 POST {OPENCLAW_GATEWAY_URL}/v1/chat/completions
@@ -29,12 +29,12 @@ Authorization: Bearer <gateway token>
    openclaw config set gateway.http.endpoints.chatCompletions.enabled true
    ```
 3. **Restart the gateway** (`openclaw daemon restart`, or start it with `openclaw daemon start`).
-4. **Connect CarIn**: Settings > Connections > OpenClaw, paste the gateway URL and token, click
+4. **Connect Robin**: Settings > Connections > OpenClaw, paste the gateway URL and token, click
    "Enregistrer et tester".
 
 ## Security
 
-- The gateway token is an **operator credential** (full access to the gateway). CarIn stores it encrypted and
+- The gateway token is an **operator credential** (full access to the gateway). Robin stores it encrypted and
   only uses it server-side. Keep the gateway on loopback or a private network.
 - Restrict each agent's tools in `openclaw.json` (`agents.entries.<id>.tools.deny`), like the Open Factory agents:
   only Research, Intel and Contacts need web access; none should have `message`, `computer` or `github_publish`.
@@ -43,6 +43,6 @@ Authorization: Bearer <gateway token>
 
 ## Skills
 
-Skills that read and write CarIn data (company records, contacts, drafts) need the agent API planned for
+Skills that read and write Robin data (company records, contacts, drafts) need the agent API planned for
 Phase 6. They will live in `openclaw/agents/<id>/skills/<name>/SKILL.md` and be copied by `install.sh`.
 See `docs/adding-an-openclaw-skill.md`.

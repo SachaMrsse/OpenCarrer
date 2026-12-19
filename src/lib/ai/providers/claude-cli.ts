@@ -1,6 +1,6 @@
 // Uses the local Claude Code CLI ("claude -p") so generation is billed to the
 // Claude subscription logged in on this machine instead of an API key.
-// Only works when the CarIn server runs on that machine (not in Docker).
+// Only works when the Robin server runs on that machine (not in Docker).
 // The binary path comes from the server env, never from user input.
 import { execFile } from "node:child_process";
 import type { AIProvider, ChatRequest } from "../interfaces/provider";
@@ -38,7 +38,7 @@ interface CliJson {
 }
 
 /** Flattens a conversation into one prompt; the CLI takes a single prompt per call. */
-export function toPrompt(req: ChatRequest): string {
+function toPrompt(req: ChatRequest): string {
   if (req.messages.length === 1) return req.messages[0].content;
   return req.messages.map((m) => `${m.role === "user" ? "Utilisateur" : "Assistant"} :\n${m.content}`).join("\n\n");
 }

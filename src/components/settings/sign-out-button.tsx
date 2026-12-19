@@ -9,7 +9,7 @@ export function SignOutButton() {
   return (
     <Button
       size="sm"
-      variant="ghost"
+      variant="danger"
       onClick={async () => {
         await authClient.signOut();
         router.push("/login");
