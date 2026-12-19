@@ -12,6 +12,7 @@ import { pickDecisionMaker } from "./targets";
 import {
   applicationSubject,
   composeEmail,
+  render,
   firstName,
   hookInput,
   hookPrompt,
@@ -25,6 +26,27 @@ import { cleanAiText } from "@/lib/text/clean";
 import { contactLine, searchSentence } from "@/lib/profile/search";
 
 const { contacts, profiles, emailDrafts } = schema;
+
+/** The user's signature for this language, as it ends the first email: name and chosen contact details. */
+export async function renderSignature(userId: string, language: Lang) {
+  const [settings, [profile], [me]] = await Promise.all([
+    getOutreachSettings(userId),
+    db.select().from(profiles).where(eq(profiles.userId, userId)),
+    db.select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, userId)),
+  ]);
+  return render(settings[language].signature, {
+    nom: me?.name ?? "",
+    coordonnees: profile ? contactLine(contactOf(profile), profile.signatureFields) : "",
+  });
+}
+
+const contactOf = (p: typeof profiles.$inferSelect) => ({
+  phone: p.phone,
+  phoneKind: p.phoneKind,
+  email: p.professionalEmail,
+  linkedinUrl: p.linkedinUrl,
+  websiteUrl: p.websiteUrl,
+});
 
 const lowerFirst = (s: string) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 
@@ -120,18 +142,7 @@ export async function composeOutreach(userId: string, companyId: string, force?:
         language,
       ) || lowerFirst(profile?.availability ?? ""),
     nom: me?.name ?? "",
-    coordonnees: profile
-      ? contactLine(
-          {
-            phone: profile.phone,
-            phoneKind: profile.phoneKind,
-            email: profile.professionalEmail,
-            linkedinUrl: profile.linkedinUrl,
-            websiteUrl: profile.websiteUrl,
-          },
-          profile.signatureFields,
-        )
-      : "",
+    coordonnees: profile ? contactLine(contactOf(profile), profile.signatureFields) : "",
     objet: fallbackSubject,
     actu: hook.objet,
     poste: profile?.targetRoles?.[0] ?? "",

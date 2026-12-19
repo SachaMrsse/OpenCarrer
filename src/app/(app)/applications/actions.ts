@@ -2,7 +2,7 @@
 
 import { getT } from "@/lib/i18n/server";
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { pickPlace } from "@/lib/geo/places";
@@ -23,6 +23,10 @@ import { detectAppColumns, toAppRows } from "@/lib/import/applications";
 import { isTrackingTable, parseSpreadsheet } from "@/lib/import/parse";
 import { findOffers, type FinderResult } from "@/lib/outreach/job-finder";
 import { STATUS_ORDER } from "@/lib/stats/labels";
+import { ask } from "@/lib/ai/improve";
+import { resolveAI } from "@/lib/ai/resolve";
+import { getTrackedMail, isGmailId } from "@/lib/email/gmail-inbox";
+import { judgePrompt, mailText, parseJudgement, type ReplyJudgement } from "@/lib/outreach/reply-judge";
 import type { Status } from "@/lib/stats/funnel";
 
 const statusSchema = z.enum(STATUS_ORDER as [Status, ...Status[]]);
@@ -233,4 +237,33 @@ export async function importApplicationsAction(_prev: ActionResult, form: FormDa
       duplicates ? t(", {0} déjà présente{1}", [duplicates, duplicates > 1 ? "s" : ""]) : "",
     ]);
   });
+}
+
+/**
+ * "Read the reply": the AI reads the company's mail and proposes Reply, Call or No with the date,
+ * to prefill the "They replied" dialog. Nothing is recorded until the user confirms there.
+ */
+export async function readReplyAction(
+  applicationId: string,
+  mailId: string,
+): Promise<{ ok: true; judgement: ReplyJudgement } | { ok: false; message: string }> {
+  const t = await getT();
+  const user = await requireUser();
+  const id = z.uuid().safeParse(applicationId);
+  if (!id.success || !isGmailId(mailId)) return { ok: false, message: t("Mail introuvable.") };
+  const [app] = await db
+    .select({ id: schema.applications.id })
+    .from(schema.applications)
+    .where(and(eq(schema.applications.userId, user.id), eq(schema.applications.id, id.data)));
+  if (!app) return { ok: false, message: t("Candidature introuvable.") };
+  if (!(await resolveAI(user.id))) return { ok: false, message: t("Connecte une IA dans Key & Connect.") };
+  try {
+    const mail = await getTrackedMail(user.id, mailId);
+    if (!mail) return { ok: false, message: t("Mail introuvable.") };
+    const today = new Date().toISOString().slice(0, 10);
+    const raw = await ask(user.id, judgePrompt(today), `Subject: ${mail.subject}\n\n${mailText(mail.body)}`, 400);
+    return { ok: true, judgement: parseJudgement(raw) };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : t("Lecture impossible.") };
+  }
 }

@@ -10,6 +10,8 @@ import { PanelToolbar } from "@/components/ui/panel-toolbar";
 import { latestBatch } from "@/lib/outreach/batch";
 import { DiscoverPanel } from "@/components/companies/discover-panel";
 import { ExportLink } from "@/components/crm/export-link";
+import { FollowUpPanel } from "@/components/spontaneous/follow-up-panel";
+import { dueFollowUps, pendingFollowUps } from "@/lib/outreach/follow-ups";
 import { PageHeader } from "@/components/layout/page-header";
 import { BatchPanel, type BatchView } from "@/components/spontaneous/batch-panel";
 import { ImportList } from "@/components/spontaneous/import-list";
@@ -166,6 +168,14 @@ export default async function SpontaneousPage({ searchParams }: { searchParams: 
     );
 
   if (step === 2 || step === 3) {
+    // Round 3 also holds the one follow-up for emails left without an answer.
+    const followUps =
+      step === 3
+        ? await Promise.all([dueFollowUps(user.id), pendingFollowUps(user.id)]).then(([due, items]) => ({
+            due: due.length,
+            items,
+          }))
+        : { due: 0, items: [] };
     const stages = step === 2 ? ["find", "people"] : ["ready"];
     const inTour = targets.filter((entry) => stages.includes(stageOf(entry)));
     // The last search round (tour 1): proposed first, already ticked.
@@ -257,6 +267,7 @@ export default async function SpontaneousPage({ searchParams }: { searchParams: 
             preselect={scope === "last" ? lastIds : undefined}
           />
         )}
+        {step === 3 && <FollowUpPanel due={followUps.due} items={followUps.items} />}
         {step === 3 && (
           <p className="mt-4 text-xs text-muted-foreground">
             {t("Tu préfères relire chaque mail avant l'envoi ?")}{" "}

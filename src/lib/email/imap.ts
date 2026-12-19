@@ -116,6 +116,9 @@ export interface DraftInput {
   subject: string;
   text: string;
   attachments?: { filename: string; content: Buffer }[];
+  /** A reply in an existing conversation: the Message-ID it answers, and Gmail's thread. */
+  inReplyTo?: string;
+  threadId?: string;
 }
 
 /** Saves a draft in the mailbox. Returns the Drafts folder used. */

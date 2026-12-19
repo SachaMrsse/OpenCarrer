@@ -6,6 +6,7 @@ import { HalftoneRobin } from "@/components/brand/halftone-robin";
 import { cn } from "@/lib/utils";
 
 export interface TodayData {
+  replies: number;
   talks: number;
   offers: number;
   followUps: number;
@@ -28,6 +29,16 @@ export async function Today({ a, name }: { a: TodayData; name: string }) {
   const t = await getT();
   const dl = intlLocale(await getLocale());
   const actions = [
+    ...(a.replies
+      ? [
+          {
+            n: a.replies,
+            label: t("réponses à classer"),
+            hint: t("Ouvre la carte et clique « Classer avec l'IA »"),
+            href: "/applications?lane=waiting",
+          },
+        ]
+      : []),
     {
       n: a.readyToSend,
       label: t("prêtes à écrire"),
@@ -48,7 +59,12 @@ export async function Today({ a, name }: { a: TodayData; name: string }) {
       hint: t("Envoyées il y a 10 jours ou plus, sans réponse"),
       href: "/applications?lane=waiting",
     },
-    { n: a.talks + a.offers, label: "en process", hint: t("Appels et entretiens"), href: "/applications?lane=talks" },
+    {
+      n: a.talks + a.offers,
+      label: t("en process"),
+      hint: t("Appels et entretiens"),
+      href: "/applications?lane=talks",
+    },
   ];
   const first = name.split(/\s+/)[0];
 

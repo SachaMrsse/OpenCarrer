@@ -5,7 +5,12 @@ import { useLocale, useT } from "@/lib/i18n/client";
 import { ArrowUpRight, CalendarDays, Check, Mail, MessageSquareReply, Trash2, X } from "lucide-react";
 import { useOptimistic, useState, useTransition } from "react";
 import { FilterBar, fold } from "@/components/crm/filter-bar";
-import { deleteApplicationAction, dismissOfferAction, setStatusAction } from "@/app/(app)/applications/actions";
+import {
+  deleteApplicationAction,
+  dismissOfferAction,
+  readReplyAction,
+  setStatusAction,
+} from "@/app/(app)/applications/actions";
 import type { Status } from "@/lib/stats/funnel";
 import { LANES, LANE_PRIORITY, laneOf, type LaneId } from "@/lib/stats/pipeline";
 import { NO_RESPONSE_DAYS, RELANCE_DAYS } from "@/lib/outreach/targets";
@@ -152,7 +157,27 @@ export function PipelineBoard({ apps, now }: { apps: BoardItem[]; now: Date }) {
   const searched = items.filter((a) => !q || fold(`${a.company ?? ""} ${a.title}`).includes(q));
   const visible = searched.filter(CHIPS.find((c) => c.key === chip)?.test ?? (() => true));
   // The card whose answer is being recorded (and what it answered, when dropped in a lane).
-  const [answering, setAnswering] = useState<{ id: string; company: string; kind?: StepKind } | null>(null);
+  const [answering, setAnswering] = useState<{
+    id: string;
+    company: string;
+    kind?: StepKind;
+    suggestion?: { day: string; time: string; note: string };
+  } | null>(null);
+  const [reading, setReading] = useState<string | null>(null);
+
+  /** The AI reads the company's mail, then the "They replied" dialog opens prefilled. */
+  async function readReply(card: BoardItem) {
+    setReading(card.id);
+    const r = await readReplyAction(card.id, card.replyMailId!);
+    setReading(null);
+    if (!r.ok) return setRefused(r.message);
+    const { kind, ...suggestion } = r.judgement;
+    if (kind === "none")
+      return setRefused(
+        t("Ce mail n'est pas une réponse à ta candidature ({0}).", [suggestion.note || t("newsletter")]),
+      );
+    setAnswering({ id: card.id, company: card.company ?? card.title, kind, suggestion });
+  }
 
   function drop(lane: LaneId) {
     setOver(null);
@@ -184,6 +209,7 @@ export function PipelineBoard({ apps, now }: { apps: BoardItem[]; now: Date }) {
           id={answering.id}
           company={answering.company}
           initial={answering.kind}
+          suggestion={answering.suggestion}
           open
           onClose={() => setAnswering(null)}
         />
@@ -394,14 +420,25 @@ export function PipelineBoard({ apps, now }: { apps: BoardItem[]; now: Date }) {
                         )}
                         <CardMeta item={a} />
                         {a.replyMailId && (
-                          <a
-                            href={`/inbox/${a.replyMailId}`}
-                            draggable={false}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-success/12 px-2.5 py-1 text-xs font-medium text-success hover:bg-success/20"
-                          >
-                            <Mail className="size-3.5" />
-                            {t("Nouveau mail de l'entreprise")}
-                          </a>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <a
+                              href={`/inbox/${a.replyMailId}`}
+                              draggable={false}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-success/12 px-2.5 py-1 text-xs font-medium text-success hover:bg-success/20"
+                            >
+                              <Mail className="size-3.5" />
+                              {t("Nouveau mail de l'entreprise")}
+                            </a>
+                            <button
+                              type="button"
+                              draggable={false}
+                              disabled={reading === a.id}
+                              onClick={() => readReply(a)}
+                              className="inline-flex items-center gap-1 rounded-full bg-foreground px-2.5 py-1 text-xs font-medium text-background hover:bg-foreground/85 disabled:opacity-60"
+                            >
+                              {reading === a.id ? t("Lecture…") : t("Classer avec l'IA")}
+                            </button>
+                          </div>
                         )}
                         {a.status === "applied" && days !== null && !a.replyMailId && (
                           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">

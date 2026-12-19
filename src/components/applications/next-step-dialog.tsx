@@ -38,12 +38,15 @@ export function NextStepDialog({
   company,
   open,
   initial,
+  suggestion,
   onClose,
 }: {
   id: string;
   company: string;
   open: boolean;
   initial?: StepKind;
+  /** What Robin read in the company's mail: prefills the date, time and note. */
+  suggestion?: { day: string; time: string; note: string };
   onClose: () => void;
 }) {
   const t = useT();
@@ -51,7 +54,7 @@ export function NextStepDialog({
   const ref = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   const [kind, setKind] = useState<StepKind>(initial ?? "reply");
-  const [day, setDay] = useState("");
+  const [day, setDay] = useState(suggestion?.day ?? "");
   const [state, action, pending] = useActionState<StepResult, FormData>(recordNextStepAction, null);
 
   useEffect(() => {
@@ -147,12 +150,30 @@ export function NextStepDialog({
                 aria-label={t("Date")}
                 className="flex-1"
               />
-              {kind === "call" && <Input type="time" name="time" aria-label={t("Heure")} className="w-32" />}
+              {kind === "call" && (
+                <Input
+                  type="time"
+                  name="time"
+                  defaultValue={suggestion?.time}
+                  aria-label={t("Heure")}
+                  className="w-32"
+                />
+              )}
             </div>
           </fieldset>
         )}
 
-        <Input name="note" placeholder={t("Note (facultatif) : ce qu'ils ont dit, avec qui…")} aria-label={t("Note")} />
+        {suggestion && (
+          <p className="rounded-lg bg-primary/8 px-3 py-2 text-xs text-primary">
+            {t("Robin a lu leur mail et prérempli : vérifie avant d'enregistrer.")}
+          </p>
+        )}
+        <Input
+          name="note"
+          defaultValue={suggestion?.note}
+          placeholder={t("Note (facultatif) : ce qu'ils ont dit, avec qui…")}
+          aria-label={t("Note")}
+        />
 
         {state && (
           <p role="status" className={cn("text-sm", state.ok ? "text-success" : "text-danger")}>

@@ -1,5 +1,8 @@
 import { getT } from "@/lib/i18n/server";
 import "server-only";
+import { findSentThread, repliesByCompany } from "@/lib/email/gmail-inbox";
+import { firstEmailOf } from "./follow-ups";
+import { replySubject } from "./follow-up";
 import { and, eq, notInArray, sql } from "drizzle-orm";
 import { resolveAI } from "@/lib/ai/resolve";
 import { getCompany } from "@/lib/data/companies";
@@ -206,6 +209,16 @@ export async function saveDraftToMailbox(userId: string, id: string) {
 }
 
 /** Sends the email now (the user clicked "Envoyer" on this one), then records the application as sent. */
+/** True when the company wrote to the user after the first email this follow-up answers. */
+async function answeredSince(userId: string, draft: { companyId: string | null; applicationId: string | null }) {
+  if (!draft.companyId) return false;
+  const first = await firstEmailOf(userId, draft.applicationId);
+  const since = first?.sentAt ?? first?.saved;
+  if (!since) return false;
+  const reply = (await repliesByCompany(userId, since)).get(draft.companyId);
+  return Boolean(reply && reply.at > since);
+}
+
 export async function sendOutreachDraft(userId: string, id: string) {
   const t = await getT();
   const draft = await loadDraft(userId, id);
@@ -218,9 +231,30 @@ export async function sendOutreachDraft(userId: string, id: string) {
   if (!claimed) throw new Error(t("Ce mail est déjà en cours d'envoi ou parti."));
   let sent = false;
   try {
-    const attachments = await outreachAttachments(userId, draft.resumeId, draft.language as "fr" | "en");
+    const followUp = draft.kind === "followup";
+    if (followUp && (await answeredSince(userId, draft))) {
+      // The company wrote back after the follow-up was prepared: it must not leave.
+      await db
+        .update(emailDrafts)
+        .set({ status: "cancelled", scheduledAt: null, lastError: "Réponse reçue entre-temps : relance annulée." })
+        .where(eq(emailDrafts.id, draft.id));
+      return { attached: 0, bcc: "" };
+    }
+    // A follow-up answers the first email in the same Gmail conversation, without the CV again.
+    const thread = followUp ? await findSentThread(userId, draft.toEmail!) : null;
+    const attachments = followUp
+      ? []
+      : await outreachAttachments(userId, draft.resumeId, draft.language as "fr" | "en");
     const { bcc } = await getOutreachSettings(userId);
-    await sendNow(userId, { to: draft.toEmail!, bcc, subject: draft.subject, text: draft.body, attachments });
+    await sendNow(userId, {
+      to: draft.toEmail!,
+      bcc: followUp ? "" : bcc,
+      subject: thread?.subject ? replySubject(thread.subject) : draft.subject,
+      text: draft.body,
+      attachments,
+      inReplyTo: thread?.messageId,
+      threadId: thread?.threadId,
+    });
     sent = true;
     await db
       .update(emailDrafts)

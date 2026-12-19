@@ -13,6 +13,8 @@ import { composeOutreach } from "@/lib/outreach/compose";
 import { verifyContactEmail } from "@/lib/outreach/contacts";
 import { saveDraftToMailbox, sendOutreachDraft, updateDraft } from "@/lib/outreach/email";
 import { requireUser } from "@/lib/auth/session";
+import { canSendNow } from "@/lib/email/mailbox";
+import { dropFollowUp, prepareFollowUps, scheduleFollowUps } from "@/lib/outreach/follow-ups";
 import { discoverCompanies, type CompanyHit } from "@/lib/outreach/discover";
 import { hiringCompanies } from "@/lib/outreach/job-finder";
 import {
@@ -311,4 +313,60 @@ export async function followManyAction(
       created > 1 ? "s" : "",
     ]),
   };
+}
+
+/** Round 3, follow-ups: writes the due ones as drafts to read before they leave. */
+export async function prepareFollowUpsAction(): Promise<{ ok: boolean; message: string }> {
+  const t = await getT();
+  const user = await requireUser();
+  try {
+    const r = await prepareFollowUps(user.id);
+    revalidatePath("/spontaneous");
+    const parts = [t("{0} relance{1} préparée{1}.", [r.prepared, r.prepared > 1 ? "s" : ""])];
+    if (r.notFound)
+      parts.push(
+        t("{0} brouillon{1} jamais envoyé{1} depuis Gmail, ignoré{1}.", [r.notFound, r.notFound > 1 ? "s" : ""]),
+      );
+    return { ok: true, message: parts.join(" ") };
+  } catch (err) {
+    return failed(err);
+  }
+}
+
+/** Schedules every prepared follow-up at the best slot of its company. */
+export async function scheduleFollowUpsAction(): Promise<{ ok: boolean; message: string }> {
+  const t = await getT();
+  const user = await requireUser();
+  if (!(await canSendNow(user.id))) return { ok: false, message: t("Connecte Gmail dans Key & Connect pour envoyer.") };
+  const n = await scheduleFollowUps(user.id);
+  revalidatePath("/spontaneous");
+  return { ok: true, message: t("{0} relance{1} programmée{1} au meilleur moment.", [n, n > 1 ? "s" : ""]) };
+}
+
+export async function dropFollowUpAction(id: string) {
+  const user = await requireUser();
+  await dropFollowUp(user.id, z.uuid().parse(id));
+  revalidatePath("/spontaneous");
+}
+
+const FollowUpEdit = z.object({ id: z.uuid(), body: z.string().trim().min(10).max(5000) });
+
+export async function saveFollowUpAction(id: string, body: string): Promise<{ ok: boolean; message: string }> {
+  const t = await getT();
+  const user = await requireUser();
+  const p = FollowUpEdit.safeParse({ id, body });
+  if (!p.success) return { ok: false, message: t("Le message est vide.") };
+  await db
+    .update(schema.emailDrafts)
+    .set({ body: p.data.body })
+    .where(
+      and(
+        eq(schema.emailDrafts.userId, user.id),
+        eq(schema.emailDrafts.id, p.data.id),
+        eq(schema.emailDrafts.kind, "followup"),
+        inArray(schema.emailDrafts.status, ["draft", "scheduled"]),
+      ),
+    );
+  revalidatePath("/spontaneous");
+  return { ok: true, message: t("Enregistré.") };
 }

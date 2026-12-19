@@ -240,6 +240,35 @@ export async function repliesByCompany(
   return replies;
 }
 
+/**
+ * The last email sent to this address, to answer in the same conversation: Gmail's thread id and
+ * the Message-ID header. Null when Gmail cannot read the Sent folder or nothing was sent.
+ */
+export async function findSentThread(userId: string, to: string) {
+  try {
+    if ((await gmailInboxState(userId)) !== "ready") return null;
+    return await withGmail(userId, async (token) => {
+      const list = await gmailGet<{ messages?: { id: string; threadId: string }[] }>(
+        token,
+        `/messages?${new URLSearchParams({ q: `in:sent to:${to}`, maxResults: "1" })}`,
+      );
+      const hit = list.messages?.[0];
+      if (!hit) return null;
+      const m = await gmailGet<{ payload: { headers: { name: string; value: string }[] } }>(
+        token,
+        `/messages/${hit.id}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=Subject`,
+      );
+      return {
+        threadId: hit.threadId,
+        messageId: header(m.payload.headers, "Message-ID") || undefined,
+        subject: header(m.payload.headers, "Subject"),
+      };
+    });
+  } catch {
+    return null;
+  }
+}
+
 const decodeEntities = (s: string) =>
   s
     .replace(/&#39;/g, "'")

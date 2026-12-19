@@ -185,6 +185,8 @@ async function raw(d: DraftInput & { from?: string }) {
     subject: d.subject,
     text: d.text,
     attachments: d.attachments,
+    inReplyTo: d.inReplyTo,
+    references: d.inReplyTo,
   }).compile();
   // Keep the Bcc line: Gmail uses it to deliver the hidden copy, then removes it.
   node.keepBcc = true;
@@ -210,7 +212,8 @@ export async function createGmailDraft(accessToken: string, d: DraftInput) {
 }
 
 export async function sendGmail(accessToken: string, d: DraftInput) {
-  return (await gmail<{ id: string }>(accessToken, "/messages/send", { raw: await raw(d) })).id;
+  const body = { raw: await raw(d), ...(d.threadId ? { threadId: d.threadId } : {}) };
+  return (await gmail<{ id: string }>(accessToken, "/messages/send", body)).id;
 }
 
 export async function verifyGoogle(refreshToken: string): Promise<VerifyResult> {
