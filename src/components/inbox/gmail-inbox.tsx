@@ -1,3 +1,5 @@
+import { intlLocale } from "@/lib/i18n/core";
+import { getLocale, getT } from "@/lib/i18n/server";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/card";
@@ -5,11 +7,11 @@ import { TABLE, TABLE_SHELL, TBODY, TD, TH, THEAD, TR_HOVER } from "@/components
 import { listTrackedMail } from "@/lib/email/gmail-inbox";
 import { cn } from "@/lib/utils";
 
-const when = (iso: string) => {
+const when = (iso: string, dl: string) => {
   const d = new Date(iso);
   return new Date().toDateString() === d.toDateString()
-    ? d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+    ? d.toLocaleTimeString(dl, { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString(dl, { day: "numeric", month: "short" });
 };
 
 const chip = (active: boolean) =>
@@ -32,18 +34,22 @@ export async function GmailInbox({
   page?: string;
   unread: boolean;
 }) {
+  const t = await getT();
+  const dl = intlLocale(await getLocale());
   if (state === "needs_read")
     return (
       <EmptyState
-        title="Autorise Robin à lire tes réponses"
+        title={t("Autorise Robin à lire tes réponses")}
         action={
           <Link href="/api/oauth/google/start" className={buttonVariants({ variant: "ink", size: "md" })}>
-            Autoriser avec Google
+            {t("Autoriser avec Google")}
           </Link>
         }
       >
-        Ta boîte {address ?? "Gmail"} est connectée pour envoyer, pas encore pour lire. Accepte « Consulter vos e-mails
-        » : Robin n&apos;affichera que les mails de tes contacts et des entreprises de ta liste, jamais le reste.
+        {t(
+          "Ta boîte {0} est connectée pour envoyer, pas encore pour lire. Accepte « Consulter vos e-mails » : Robin n'affichera que les mails de tes contacts et des entreprises de ta liste, jamais le reste.",
+          [address ?? "Gmail"],
+        )}
       </EmptyState>
     );
 
@@ -52,7 +58,7 @@ export async function GmailInbox({
   try {
     data = await listTrackedMail(userId, { pageToken: page, unread });
   } catch (err) {
-    error = err instanceof Error ? err.message : "Boîte de réception illisible.";
+    error = err instanceof Error ? err.message : t("Boîte de réception illisible.");
   }
 
   return (
@@ -60,30 +66,29 @@ export async function GmailInbox({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2">
           <Link href="/inbox" className={chip(!unread)}>
-            Toutes
+            {t("Toutes")}
           </Link>
           <Link href="/inbox?f=unread" className={chip(unread)}>
-            Non lues
+            {t("Non lues")}
           </Link>
         </div>
         <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
           <span className="size-1.5 rounded-full bg-success" />
-          {address} · seulement tes contacts
-          {data ? ` (${data.tracked} expéditeurs suivis)` : ""}
+          {t("{0} · seulement tes contacts{1}", [address, data ? ` (${data.tracked} expéditeurs suivis)` : ""])}
         </span>
       </div>
 
       {error ? (
-        <EmptyState title="Impossible de lire la boîte">{error}</EmptyState>
+        <EmptyState title={t("Impossible de lire la boîte")}>{error}</EmptyState>
       ) : data && data.tracked === 0 ? (
-        <EmptyState title="Aucun contact à suivre">
-          Ajoute des contacts avec un email (Prospection, tour 2) : leurs réponses apparaîtront ici.
+        <EmptyState title={t("Aucun contact à suivre")}>
+          {t("Ajoute des contacts avec un email (Prospection, tour 2) : leurs réponses apparaîtront ici.")}
         </EmptyState>
       ) : data && data.items.length === 0 ? (
-        <EmptyState title={unread ? "Tout est lu" : "Pas encore de réponse"}>
+        <EmptyState title={unread ? t("Tout est lu") : t("Pas encore de réponse")}>
           {unread
-            ? "Aucun mail non lu de tes contacts."
-            : "Aucun mail de tes contacts ou de tes entreprises pour l'instant."}
+            ? t("Aucun mail non lu de tes contacts.")
+            : t("Aucun mail de tes contacts ou de tes entreprises pour l'instant.")}
         </EmptyState>
       ) : (
         data && (
@@ -92,10 +97,10 @@ export async function GmailInbox({
               <table className={TABLE}>
                 <thead className={THEAD}>
                   <tr>
-                    <th className={TH}>De</th>
-                    <th className={TH}>Entreprise</th>
-                    <th className={TH}>Objet</th>
-                    <th className={cn(TH, "text-right")}>Reçu</th>
+                    <th className={TH}>{t("De")}</th>
+                    <th className={TH}>{t("Entreprise")}</th>
+                    <th className={TH}>{t("Objet")}</th>
+                    <th className={cn(TH, "text-right")}>{t("Reçu")}</th>
                   </tr>
                 </thead>
                 <tbody className={cn(TBODY, "stagger")}>
@@ -105,7 +110,7 @@ export async function GmailInbox({
                         <span className="flex items-center gap-2">
                           <span
                             className={cn("size-1.5 shrink-0 rounded-full", m.unread ? "bg-primary" : "bg-transparent")}
-                            aria-label={m.unread ? "Non lu" : undefined}
+                            aria-label={m.unread ? t("Non lu") : undefined}
                           />
                           <span className={cn("truncate", m.unread && "font-semibold")} title={m.fromAddress}>
                             {m.fromName}
@@ -131,20 +136,20 @@ export async function GmailInbox({
                         </Link>
                       </td>
                       <td className={cn(TD, "w-24 text-right text-xs whitespace-nowrap text-muted-foreground")}>
-                        {when(m.receivedAt)}
+                        {when(m.receivedAt, dl)}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <nav className="mt-4 flex justify-end gap-2" aria-label="Pages">
+            <nav className="mt-4 flex justify-end gap-2" aria-label={t("Pages")}>
               {page && (
                 <Link
                   href={unread ? "/inbox?f=unread" : "/inbox"}
                   className={buttonVariants({ variant: "ghost", size: "sm" })}
                 >
-                  Plus récents
+                  {t("Plus récents")}
                 </Link>
               )}
               {data.next && (
@@ -152,7 +157,7 @@ export async function GmailInbox({
                   href={`/inbox?${new URLSearchParams({ ...(unread ? { f: "unread" } : {}), p: data.next })}`}
                   className={buttonVariants({ variant: "ghost", size: "sm" })}
                 >
-                  Plus anciens
+                  {t("Plus anciens")}
                 </Link>
               )}
             </nav>

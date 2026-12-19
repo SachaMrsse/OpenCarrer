@@ -1,3 +1,4 @@
+import { getT } from "@/lib/i18n/server";
 import "server-only";
 import { networkError, statusFromResponse } from "@/lib/integrations/http";
 import type { VerifyResult } from "@/lib/integrations/types";
@@ -30,6 +31,7 @@ export async function listGatewayAgents(conn: OpenClawConnection): Promise<strin
 }
 
 export async function verifyOpenClaw(conn: OpenClawConnection): Promise<VerifyResult> {
+  const t = await getT();
   try {
     const agents = await listGatewayAgents(conn);
     const careerAgents = agents.filter((a) => a.startsWith("careeros-"));
@@ -43,11 +45,12 @@ export async function verifyOpenClaw(conn: OpenClawConnection): Promise<VerifyRe
     if (res?.status === 404) {
       return {
         status: "connection_error",
-        message:
+        message: t(
           "Gateway joignable mais l'API HTTP est désactivée. Active gateway.http.endpoints.chatCompletions.enabled (voir docs/openclaw.md).",
+        ),
       };
     }
     if (res) return statusFromResponse(res, "OpenClaw");
-    return networkError(err, "OpenClaw (le gateway est-il lancé ?)");
+    return networkError(err, t("OpenClaw (le gateway est-il lancé ?)"));
   }
 }

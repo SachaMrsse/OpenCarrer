@@ -1,3 +1,4 @@
+import { getT } from "@/lib/i18n/server";
 import "server-only";
 import { and, eq, notInArray, sql } from "drizzle-orm";
 import { resolveAI } from "@/lib/ai/resolve";
@@ -19,8 +20,9 @@ export async function generateOutreachEmail(
   contactId: string | null,
   language: Language,
 ) {
+  const t = await getT();
   const company = await getCompany(userId, companyId);
-  if (!company) throw new Error("Entreprise introuvable.");
+  if (!company) throw new Error(t("Entreprise introuvable."));
   const ai = await resolveAI(userId);
   if (!ai) throw new MissingIntegrationError("Connecte une IA dans Key & Connect.");
 
@@ -110,13 +112,9 @@ async function outreachAttachments(userId: string, resumeId: string | null, lang
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-/** One spontaneous application per company, however many drafts; moved to `status` when it moves forward. */
-async function linkApplication(
-  tx: Tx,
-  userId: string,
-  draft: typeof emailDrafts.$inferSelect,
-  status: "preparing" | "applied",
-) {
+/** One spontaneous application per company, however many drafts; moved to "applied" if it is not there yet. */
+async function linkApplication(tx: Tx, userId: string, draft: typeof emailDrafts.$inferSelect) {
+  const status = "applied";
   let applicationId = draft.applicationId;
   if (!applicationId && draft.companyId) {
     const [existing] = await tx
@@ -145,7 +143,7 @@ async function linkApplication(
         title: `Candidature spontanée, ${company?.name ?? ""}`.trim(),
         status,
         source: "email",
-        appliedAt: status === "applied" ? sql`now()` : null,
+        appliedAt: sql`now()`,
       })
       .returning({ id: applications.id });
     await tx.insert(applicationEvents).values({ userId, applicationId: app.id, toStatus: status });
@@ -156,13 +154,12 @@ async function linkApplication(
       .select({ status: applications.status })
       .from(applications)
       .where(eq(applications.id, applicationId));
-    // Only moves forward: a draft moves "to apply" to "preparing"; only a real send means "applied".
-    const before =
-      status === "applied" ? ["to_apply", "preparing", "saved", "discovered"] : ["to_apply", "saved", "discovered"];
+    // Only moves forward: an application still before "applied" moves to it, never backwards.
+    const before = ["to_apply", "preparing", "saved", "discovered"];
     if (app && before.includes(app.status)) {
       await tx
         .update(applications)
-        .set(status === "applied" ? { status, appliedAt: sql`coalesce(${applications.appliedAt}, now())` } : { status })
+        .set({ status, appliedAt: sql`coalesce(${applications.appliedAt}, now())` })
         .where(eq(applications.id, applicationId));
       await tx.insert(applicationEvents).values({ userId, applicationId, fromStatus: app.status, toStatus: status });
     }
@@ -171,19 +168,21 @@ async function linkApplication(
 }
 
 async function loadDraft(userId: string, id: string) {
+  const t = await getT();
   const [draft] = await db
     .select()
     .from(emailDrafts)
     .where(and(eq(emailDrafts.userId, userId), eq(emailDrafts.id, id)));
-  if (!draft) throw new Error("Brouillon introuvable.");
-  if (!draft.toEmail) throw new Error("Ajoute l'adresse du destinataire.");
-  if (draft.status === "sent" || draft.status === "sending") throw new Error("Ce mail est déjà parti.");
+  if (!draft) throw new Error(t("Brouillon introuvable."));
+  if (!draft.toEmail) throw new Error(t("Ajoute l'adresse du destinataire."));
+  if (draft.status === "sent" || draft.status === "sending") throw new Error(t("Ce mail est déjà parti."));
   return draft;
 }
 
 /**
- * Saves the email in the user's mailbox Drafts folder, with the CV and the other documents,
- * and records a spontaneous application in "preparing". Nothing is sent.
+ * Saves the email in the user's mailbox Drafts folder, with the CV and the other documents.
+ * Nothing is sent by Robin, but the user sends these drafts from the mailbox right away, so the
+ * spontaneous application goes straight to "applied" (Envoyé in Suivi) and its follow-up clock starts.
  */
 export async function saveDraftToMailbox(userId: string, id: string) {
   const draft = await loadDraft(userId, id);
@@ -197,7 +196,7 @@ export async function saveDraftToMailbox(userId: string, id: string) {
     attachments,
   });
   await db.transaction(async (tx) => {
-    const applicationId = await linkApplication(tx, userId, draft, "preparing");
+    const applicationId = await linkApplication(tx, userId, draft);
     await tx
       .update(emailDrafts)
       .set({ status: "in_mailbox", mailboxFolder: folder, savedToMailboxAt: sql`now()`, applicationId })
@@ -208,6 +207,7 @@ export async function saveDraftToMailbox(userId: string, id: string) {
 
 /** Sends the email now (the user clicked "Envoyer" on this one), then records the application as sent. */
 export async function sendOutreachDraft(userId: string, id: string) {
+  const t = await getT();
   const draft = await loadDraft(userId, id);
   // Claim the draft before sending, so a double click or a second tab cannot send it twice.
   const [claimed] = await db
@@ -215,7 +215,7 @@ export async function sendOutreachDraft(userId: string, id: string) {
     .set({ status: "sending" })
     .where(and(eq(emailDrafts.id, draft.id), notInArray(emailDrafts.status, ["sent", "sending"])))
     .returning({ id: emailDrafts.id });
-  if (!claimed) throw new Error("Ce mail est déjà en cours d'envoi ou parti.");
+  if (!claimed) throw new Error(t("Ce mail est déjà en cours d'envoi ou parti."));
   let sent = false;
   try {
     const attachments = await outreachAttachments(userId, draft.resumeId, draft.language as "fr" | "en");
@@ -229,7 +229,7 @@ export async function sendOutreachDraft(userId: string, id: string) {
     // The mail is out: recording the application must not make it look unsent.
     await db
       .transaction(async (tx) => {
-        const applicationId = await linkApplication(tx, userId, draft, "applied");
+        const applicationId = await linkApplication(tx, userId, draft);
         await tx.update(emailDrafts).set({ applicationId }).where(eq(emailDrafts.id, draft.id));
       })
       .catch((err) => {

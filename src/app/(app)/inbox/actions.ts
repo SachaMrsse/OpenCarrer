@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/lib/i18n/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { withOutlook } from "@/lib/email/mailbox";
@@ -23,6 +24,7 @@ export type SendState = { ok: boolean; message: string } | null;
 
 /** Sends one email from the connected Outlook account. Only ever called by the user's click on Envoyer. */
 export async function sendOutlookAction(_prev: SendState, form: FormData): Promise<SendState> {
+  const t = await getT();
   const user = await requireUser();
   const p = SendSchema.safeParse({
     to: form.get("to") ?? "",
@@ -33,18 +35,18 @@ export async function sendOutlookAction(_prev: SendState, form: FormData): Promi
   if (!p.success) {
     const field = String(p.error.issues[0]?.path[0] ?? "");
     const label: Record<string, string> = {
-      to: "Destinataire invalide (une ou plusieurs adresses séparées par des virgules).",
+      to: t("Destinataire invalide (une ou plusieurs adresses séparées par des virgules)."),
       subject: "Objet requis.",
-      body: "Message vide.",
+      body: t("Message vide."),
     };
-    return { ok: false, message: label[field] ?? "Champ invalide." };
+    return { ok: false, message: label[field] ?? t("Champ invalide.") };
   }
   const { to, subject, body, format } = p.data;
   // HTML typed by the user is cleaned like incoming mail; plain text is escaped into simple HTML.
   const html = format === "html" ? sanitizeEmailHtml(body, { remoteImages: true }).html : textToHtml(body);
   try {
     await withOutlook(user.id, (token) => sendOutlookMail(token, { to: to.join(","), subject, text: body, html }));
-    return { ok: true, message: `Envoyé à ${to.join(", ")}.` };
+    return { ok: true, message: t("Envoyé à {0}.", [to.join(", ")]) };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "Envoi impossible." };
   }

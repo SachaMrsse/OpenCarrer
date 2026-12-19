@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -13,21 +14,22 @@ const TABS = [
 ];
 
 export function SettingsTabs() {
+  const t = useT();
   const pathname = usePathname();
   return (
     <div className="mb-8 flex gap-1">
-      {TABS.map((t) => (
+      {TABS.map((tab) => (
         <Link
-          key={t.href}
-          href={t.href}
+          key={tab.href}
+          href={tab.href}
           className={cn(
             "rounded-full px-3.5 py-1.5 text-sm transition-colors",
-            pathname === t.href
+            pathname === tab.href
               ? "bg-foreground font-medium text-background"
               : "text-muted-foreground hover:bg-muted hover:text-foreground",
           )}
         >
-          {t.label}
+          {t(tab.label)}
         </Link>
       ))}
     </div>

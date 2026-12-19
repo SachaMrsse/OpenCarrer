@@ -9,4 +9,4 @@
 | 5. Mailbox    | Gmail and Outlook inbox filtered to your contacts, best-time scheduling; automatic reply detection next      | Started |
 | 6. Agents     | Writing assistant done; OpenClaw agent API, approvals queue                                                  | Started |
 | 7. Growth     | CV analysis, LinkedIn, goals                                                                                 | Later   |
-| 8. i18n       | English UI                                                                                                   | Later   |
+| 8. i18n       | English and French UI, per-browser switch, demo data in both languages; more languages welcome               | Done    |

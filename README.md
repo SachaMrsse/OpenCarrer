@@ -19,10 +19,10 @@ Robin finds companies that fit your profile, the recruiters and partners who wor
 writes each of them a personal email with your CV, sends it at the best time, and tracks every reply until the
 interview. Your data, your keys, your server.
 
-![Prospection: three rounds, from companies to emails](docs/screenshots/prospection.jpg)
+![Prospecting: three rounds, from companies to emails](docs/screenshots/prospecting.jpg)
 
-> **Status: beta.** Used daily by its author. The interface is in French for now (English is on the
-> [roadmap](docs/roadmap.md)). Code, docs and comments are in English.
+> **Status: beta.** Used daily by its author. The interface speaks **English and French**: switch in the
+> account menu or in Settings > Appearance. Emails go out in each company's language.
 
 ## Why
 
@@ -32,7 +32,7 @@ write something personal, attach the right CV, remember to follow up. Robin does
 
 ## How it works
 
-**Prospection** runs in three rounds. Every search stays within what your profile says (sectors, roles, cities):
+**Prospecting** runs in three rounds. Every search stays within what your profile says (sectors, roles, cities):
 
 1. **Companies.** Search by sector, role, place and size, or only among companies **hiring right now**
    (LinkedIn Jobs, Trade Me, Seek, Welcome to the Jungle…). Tick the ones you like, they join your list.
@@ -41,27 +41,27 @@ write something personal, attach the right CV, remember to follow up. Robin does
    - one known address teaches the company's format for free: `jane.d@acme.com` gives `tim.p@acme.com` for
      Tim Parker (marked as guessed);
    - Robin also looks for a public address on the web to learn that format;
-   - Hunter is used only for the companies you mark **Cœur**, within your monthly credits.
+   - Hunter is used only for the companies you mark **Core**, within your monthly credits.
 3. **Write.** A hook written from the company's latest news, why this company, who you are and what you are
    looking for, your CV and recommendation letter attached. Send now, keep as a draft, or **schedule at the best
    time**: Tuesday to Thursday 8 to 10 a.m. or Friday 4:30 p.m., in the company's time zone.
 
-**Suivi** then shows every email and application on one board. When someone answers, click _On m'a répondu_:
-Réponse, Appel or Non. The date goes straight into the Calendar app of your Mac (or an `.ics` file elsewhere).
-Duplicates are merged, old dead ends are archived automatically, and a **Scoop des offres** finds job posts that
+**Tracking** then shows every email and application on one board. A spontaneous email moves to _Sent_ as soon
+as it is sent or saved to your drafts. When someone answers, click _They replied_: Reply, Call or No. The date goes straight into the Calendar app of your Mac (or an `.ics` file elsewhere).
+Duplicates are merged, old dead ends are archived automatically, and an **Offer scoop** finds job posts that
 match your profile, with a fit score.
 
-![Suivi: every reply, and when](docs/screenshots/suivi.jpg)
+![Tracking: every reply, and when](docs/screenshots/tracking.jpg)
 
 |              |                                                                                               |
 | ------------ | --------------------------------------------------------------------------------------------- |
-| **Accueil**  | What to do today, upcoming dates, real numbers and the flow of your applications.             |
+| **Home**     | What to do today, upcoming dates, real numbers and the flow of your applications.             |
 | **Contacts** | People and companies with filters (role, country, sector), one-click search for missing info. |
-| **Outils**   | A mailbox that shows only mail from your contacts, and a writing assistant (CV, letters).     |
+| **Tools**    | A mailbox that shows only mail from your contacts, and a writing assistant (CV, letters).     |
 | **Excel**    | Import your tracking file and contacts (duplicates detected), export everything to `.xlsx`.   |
 
 <p>
-  <img src="docs/screenshots/dashboard.jpg" width="49%" alt="Accueil: numbers and flow of applications" />
+  <img src="docs/screenshots/dashboard.jpg" width="49%" alt="Home: numbers and flow of applications" />
   <img src="docs/screenshots/contacts.jpg" width="49%" alt="Contacts with filters" />
 </p>
 
@@ -71,7 +71,7 @@ match your profile, with a fit score.
   (AES-256-GCM) and never sent back to the browser.
 - **No API bill required.** Use your Claude subscription through the local Claude Code CLI, or bring Anthropic,
   OpenAI or Gemini keys. Exa, Hunter and OpenClaw are optional.
-- **Spend credits once.** Free methods first; Hunter only for Cœur companies, never retried in a loop.
+- **Spend credits once.** Free methods first; Hunter only for Core companies, never retried in a loop.
 - **Nothing leaves without your click.** Emails are sent or scheduled only when you ask.
 - **Real numbers only.** Demo data is flagged and removable in one click.
 
@@ -87,7 +87,7 @@ pnpm db:migrate
 pnpm dev                     # http://localhost:3000
 ```
 
-The first account you create owns the instance. On Accueil, **Charger des données de démonstration** fills it
+The first account you create owns the instance. On Home, **Load demo data** fills it
 with fictional data so you can try everything first.
 
 With Docker: `cp .env.example .env && docker compose up -d`. Details in

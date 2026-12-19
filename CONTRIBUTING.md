@@ -26,7 +26,7 @@ Thanks for helping! Start with the [local setup](docs/getting-started.md).
 
 ## Good first contributions
 
-- Translate the interface to English (strings live next to their component for now).
+- Add a language: copy `src/lib/i18n/en.ts`, translate the values, and register it in `src/lib/i18n/core.ts`.
 - Add a job board to `JOB_BOARDS` in `src/lib/outreach/job-finder.ts`, with a test for its job-page URL shape.
 - Add a time zone to `timeZoneOf` in `src/lib/outreach/send-time.ts`.
 - Improve the docs: anything that slowed you down during setup is worth a pull request.
@@ -38,4 +38,5 @@ Open an issue first for anything bigger, so we can agree on the approach before 
 - Never commit secrets. `.env*` files are ignored, except `.env.example`.
 - Never fake a result: a feature that is not built shows what is planned, not a button that does nothing.
 - Demo data must be flagged `is_demo` and shown as such.
-- Code and comments in English; UI text in French for now (i18n planned).
+- Code and comments in English. UI text is written in French in the code and wrapped in `t("…")` (or `<T>…</T>`
+  in components shared by server and client); add its English in `src/lib/i18n/en.ts` in the same pull request.
