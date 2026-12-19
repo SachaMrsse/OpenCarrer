@@ -1,11 +1,23 @@
+<div align="center">
+
+<img src="src/app/icon.svg" width="72" alt="Robin logo: a halftone R" />
+
 # Robin
+
+**Your spontaneous job applications, on autopilot. Self-hosted, open source, your keys.**
 
 [![CI](https://github.com/SachaMrsse/Robin/actions/workflows/ci.yml/badge.svg)](https://github.com/SachaMrsse/Robin/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-orange.svg)](LICENSE)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-black.svg)](https://nextjs.org)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-orange.svg)](CONTRIBUTING.md)
 
-**A self-hosted assistant for spontaneous job applications.** Robin finds companies that fit your profile, the
-recruiters and partners who work there (LinkedIn and email), writes each of them a personal email with your CV,
-sends it at the best time, and tracks every reply until the interview. Your data, your keys, your server.
+[How it works](#how-it-works) · [Quick start](#quick-start) · [Docs](#documentation) · [Contributing](#contributing) · [Discussions](https://github.com/SachaMrsse/Robin/discussions)
+
+</div>
+
+Robin finds companies that fit your profile, the recruiters and partners who work there (LinkedIn and email),
+writes each of them a personal email with your CV, sends it at the best time, and tracks every reply until the
+interview. Your data, your keys, your server.
 
 ![Prospection: three rounds, from companies to emails](docs/screenshots/prospection.jpg)
 
@@ -104,6 +116,11 @@ Issues and pull requests are welcome, from typo fixes to new job boards or an En
 [CONTRIBUTING.md](CONTRIBUTING.md) to get set up in a few minutes. Questions and ideas go to
 [Discussions](https://github.com/SachaMrsse/Robin/discussions). Security problems: see [SECURITY.md](SECURITY.md),
 please do not open a public issue.
+
+## Author
+
+Built by **Sacha Mairesse** ([LinkedIn @sachamrsse](https://www.linkedin.com/in/sachamrsse)). If Robin helps you land
+an interview, a message or a star means a lot.
 
 ## Credits
 
