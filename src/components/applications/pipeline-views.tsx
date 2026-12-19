@@ -72,7 +72,7 @@ export async function ApplicationTable({ apps, showContact }: { apps: AppItem[];
                   trigger={
                     <span className="block space-y-0.5">
                       <span className="hover:underline">
-                        <JobTitle title={t(a.title)} />
+                        <JobTitle title={a.title} />
                       </span>
                       <CardMeta item={a} />
                     </span>

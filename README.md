@@ -70,7 +70,7 @@ match your profile, with a fit score.
 - **Your data, your keys, your server.** No central service, no tracking. Keys are encrypted at rest
   (AES-256-GCM) and never sent back to the browser.
 - **No API bill required.** Use your Claude subscription through the local Claude Code CLI, or bring Anthropic,
-  OpenAI or Gemini keys. Exa, Hunter and OpenClaw are optional.
+  OpenAI or Gemini keys. Exa and Hunter are optional.
 - **Spend credits once.** Free methods first; Hunter only for Core companies, never retried in a loop.
 - **Nothing leaves without your click.** Emails are sent or scheduled only when you ask.
 - **Real numbers only.** Demo data is flagged and removable in one click.
@@ -94,16 +94,15 @@ With Docker: `cp .env.example .env && docker compose up -d`. Details in
 [getting started](docs/getting-started.md) and [self-hosting](docs/self-hosting.md).
 
 Then open **Paramètres > Key & Connect** and connect what you need: an AI (the Claude CLI needs nothing else), a
-mailbox (Gmail in a few clicks) and optionally Exa, Hunter and OpenClaw. Each card says what it does and what it
+mailbox (Gmail in a few clicks) and optionally Exa and Hunter. Each card says what it does and what it
 costs. `pnpm backup` saves the database and your files, to an external drive if you like.
 
 ## Documentation
 
 - [Getting started](docs/getting-started.md) · [Self-hosting](docs/self-hosting.md)
-- [Integrations: AI, Gmail, Outlook, IMAP, Exa, Hunter, OpenClaw](docs/integrations.md)
+- [Integrations: AI, Gmail, Outlook, IMAP, Exa, Hunter](docs/integrations.md)
 - [Architecture](docs/architecture.md) · [Database](docs/database.md) · [Roadmap](docs/roadmap.md)
-- [OpenClaw agents](openclaw/README.md) · [Add an AI provider](docs/adding-an-ai-provider.md) ·
-  [Add an agent or skill](docs/adding-an-openclaw-skill.md)
+- [Add an AI provider](docs/adding-an-ai-provider.md)
 
 ## Stack
 

@@ -42,7 +42,6 @@ export const en: Record<string, string> = {
   ". Relis-la : c'est la partie à vérifier.": ". Proofread it: this is the part to check.",
   ". Robin remplace les mots entre accolades :": ". Robin replaces the words in braces:",
   ". Sans réponse après": ". With no reply after",
-  "· utilisée à partir de la Phase {0}{1}": "· used from Phase {0}{1}",
   "« Revenez vers nous en décembre »": '"Get back to us in December"',
   "(« reviens en décembre »),": '("come back in December"),',
   "(bouton « Activer »).": '("Enable" button).',
@@ -67,7 +66,6 @@ export const en: Record<string, string> = {
   "{0} ajoutée et suivie.": "{0} added and followed.",
   "{0} appartient déjà à {1}.": "{0} already belongs to {1}.",
   "{0} candidatures · {1}": "{0} applications · {1}",
-  "{0} connecté{1}.": "{0} connected.",
   "{0} contact{1}": "{0} {0|contact|contacts}",
   "{0} crédit Hunter utilisé": "{0} Hunter credit used",
   "{0} déjà connus": "{0} already known",
@@ -96,11 +94,9 @@ export const en: Record<string, string> = {
     "{0} {0|result|results} in your contacts, companies and applications.",
   "{0} sélectionnée{1}": "{0} selected",
   "{0} sera joint à chaque candidature spontanée.": "{0} will be attached to every spontaneous application.",
-  "{0}{1} · archivée le {2}": "{0}{1} · archived on {2}",
   "{0}/mois": "{0}/month",
   "← Entreprises": "← Companies",
   "+{0} offre{1}": "+{0} {0|offer|offers}",
-  "🐦 Appel {0}": "🐦 Call {0}",
   "🔒 Tes clés sont chiffrées dans ta base, sur ton ordinateur : jamais dans le code ni sur GitHub. Une clé enregistrée n'est plus affichée, seulement ses 4 derniers caractères.":
     "🔒 Your keys are encrypted in your database, on your computer: never in the code or on GitHub. A saved key is never shown again, only its last 4 characters.",
   "1 mois": "1 month",
@@ -137,20 +133,17 @@ export const en: Record<string, string> = {
   "à trouver": "to find",
   "À trouver": "To find",
   "À venir": "Upcoming",
-  "Absent du gateway": "Missing from the gateway",
   Acceptée: "Accepted",
   "Accès refusé par Google. Si tu n'as rien refusé toi-même : ajoute ton adresse Gmail dans Google Cloud > Google Auth Platform > Audience > Utilisateurs test, puis réessaie.":
     "Access denied by Google. If you did not refuse anything yourself: add your Gmail address in Google Cloud > Google Auth Platform > Audience > Test users, then try again.",
   "Accroche écrite à partir de :": "Hook written from:",
   Accueil: "Home",
-  "Active l'API HTTP du gateway, puis redémarre-le :": "Turn on the gateway's HTTP API, then restart it:",
   "Active la validation en 2 étapes de ton compte Google (obligatoire).":
     "Turn on 2-step verification for your Google account (required).",
   Activité: "Activity",
   "Activité récente": "Recent activity",
   Actualité: "News",
   Actualités: "News",
-  "Adresse déduite du format {0}": "Address guessed from the format {0}",
   "adresse invalide": "invalid address",
   "Adresse invalide : ne l'utilise pas.": "Invalid address: don't use it.",
   "Adresse supposée d'après le format de l'entreprise : vérifie-la avant d'envoyer.":
@@ -188,12 +181,6 @@ export const en: Record<string, string> = {
   "Aller à": "Go to",
   Alternance: "Work-study",
   "Analyse à jour.": "Analysis up to date.",
-  "Analyse des offres, calcule un score de pertinence et prépare la candidature.":
-    "Analyses offers, computes a fit score and prepares the application.",
-  "Analyse ton CV et ton LinkedIn, propose des améliorations. Ne modifie jamais l'original.":
-    "Analyses your CV and your LinkedIn, suggests improvements. Never changes the original.",
-  "Analyse une entreprise (produits, actualités, besoins) pour trouver une vraie raison de la contacter.":
-    "Analyses a company (products, news, needs) to find a real reason to contact it.",
   "Analyser l'entreprise": "Analyse the company",
   "Angle d'approche": "Approach angle",
   Annuler: "Cancel",
@@ -237,7 +224,6 @@ export const en: Record<string, string> = {
   "Aucune personne trouvée pour l'instant.": "No one found for now.",
   "Aucune personne trouvée.": "No one found.",
   "Aucune pièce jointe : ajoute ton CV dans Profil.": "No attachment: add your CV in Profile.",
-  "Aucune réponse {0} jours après l'envoi": "No reply {0} days after sending",
   "Aujourd'hui": "Today",
   "Automatique (la première connectée)": "Automatic (the first connected)",
   "Autorisation expirée : reconnecte-toi avec Google.": "Authorisation expired: sign in with Google again.",
@@ -310,8 +296,6 @@ export const en: Record<string, string> = {
     "what you are looking for: type, period, length (in your profile).",
   "Ce serveur n'a pas encore d'application Microsoft Entra. {0} Suis docs/integrations.md, puis relance Robin.":
     "This server has no Microsoft Entra application yet. {0} Follow docs/integrations.md, then restart Robin.",
-  "Ce token donne un accès opérateur complet à ton gateway. Garde le gateway en local (loopback).":
-    "This token gives full operator access to your gateway. Keep the gateway local (loopback).",
   "Certaines écoles bloquent les applications externes : dans ce cas, utilise Gmail (ou MICROSOFT_TENANT_ID=common dans .env.local pour une adresse Outlook personnelle).":
     "Some schools block external applications: in that case use Gmail (or MICROSOFT_TENANT_ID=common in .env.local for a personal Outlook address).",
   "Césure (année de césure)": "Gap year",
@@ -350,7 +334,6 @@ export const en: Record<string, string> = {
   "choisis un type de poste.": "choose a type of role.",
   "Choisis une réponse.": "Pick an answer.",
   "Cible (GTM, VC…)": "Target (GTM, VC…)",
-  "Claude CLI répond ({0}).": "Claude CLI answers ({0}).",
   "Clé {0}": "{0} key",
   "Clé API": "API key",
   "Clé API Hunter": "Hunter API key",
@@ -360,13 +343,7 @@ export const en: Record<string, string> = {
   "Clé lue depuis le serveur (.env). Une clé saisie ici la remplace pour ton compte.":
     "Key read from the server (.env). A key entered here replaces it for your account.",
   "Clé supprimée.": "Key deleted.",
-  "Clé valide (offre {0}). Recherches : {1} restantes, vérifications : {2}.":
-    "Valid key ({0} plan). Searches: {1} left, verifications: {2}.",
-  "Clé valide. {0} modèles disponibles.": "Valid key. {0} models available.",
-  "Clé valide. {0} modèles visibles.": "Valid key. {0} models visible.",
   "Clé valide. Recherche de test réussie.": "Valid key. Test search succeeded.",
-  "clés d'IA : Robin n'héberge aucun agent et ne paie rien à ta place. Toute action à effet externe (email, candidature, CV) attend ton approbation.":
-    "AI keys: Robin hosts no agent and pays nothing for you. Any action with an external effect (email, application, CV) waits for your approval.",
   "Clique sur « Se connecter avec Google », choisis ton compte et accepte les deux accès : « Gérer les brouillons et envoyer des e-mails » et « Consulter vos e-mails » (Robin n'affiche que les mails de tes contacts).":
     'Click "Sign in with Google", choose your account and accept both permissions: "Manage drafts and send emails" and "View your emails" (Robin only shows emails from your contacts).',
   "Clique sur « Se connecter avec Microsoft » et accepte : lire ton profil, lire et écrire tes mails, envoyer en ton nom.":
@@ -399,16 +376,12 @@ export const en: Record<string, string> = {
     "Start with round 1: Robin looks for companies based on your profile.",
   "Comment marche Robin": "How Robin works",
   "Comment Robin trouve un email": "How Robin finds an email",
-  "Compare tes objectifs aux offres et propose compétences, projets et ressources.":
-    "Compares your goals with offers and suggests skills, projects and resources.",
   Compétences: "Skills",
   "Compétences et langues": "Skills and languages",
   "Complète ton profil (secteurs, postes, lieux) d'abord.": "Fill in your profile (sectors, roles, places) first.",
   "Complète-le": "Fill it in",
   "Compléter {0}": "Complete {0}",
   "Complétude du profil": "Profile completeness",
-  "Comprend tes demandes, lit tes données et délègue aux autres agents.":
-    "Understands your requests, reads your data and hands work to the other agents.",
   "Compte · Profil": "Account · Profile",
   "Configurer les intégrations": "Set up integrations",
   "Connecté à {0}.": "Connected to {0}.",
@@ -427,10 +400,6 @@ export const en: Record<string, string> = {
   "Connecter Hunter": "Connect Hunter",
   "Connexion Google non configurée : colle l'ID client et le secret dans Key & Connect.":
     "Google sign-in not set up: paste the client ID and secret in Key & Connect.",
-  "Connexion Google pas encore configurée : suis les étapes ci-dessous. URL de redirection à déclarer : {0}":
-    "Google sign-in not set up yet: follow the steps below. Redirect URL to declare: {0}",
-  "Connexion Microsoft non configurée sur ce serveur. {0} URL de redirection à déclarer : {1}":
-    "Microsoft sign-in is not set up on this server. {0} Redirect URL to declare: {1}",
   "Connexion refusée.": "Sign-in refused.",
   Conseillé: "Recommended",
   "Consomme les limites d'usage de ton abonnement Claude. Le CLI est lancé sans aucun outil : il ne peut ni lire tes fichiers ni exécuter de commandes.":
@@ -462,8 +431,6 @@ export const en: Record<string, string> = {
   "CV, présentation, ce que tu cherches": "CV, about you, what you are looking for",
   Dans: "In",
   "Dans « URI de redirection autorisés », ajoute exactement :": 'In "Authorised redirect URIs", add exactly:',
-  "Dans le dossier de Robin, crée les agents (le modèle utilisé est celui de ton OpenClaw, modifiable) :":
-    "In the Robin folder, create the agents (they use your OpenClaw's model, which you can change):",
   "Dans ta boîte ({0})": "In your mailbox ({0})",
   "Dans tes mails :": "In your emails:",
   "Date limite": "Deadline",
@@ -563,7 +530,6 @@ export const en: Record<string, string> = {
   "Envoyé depuis ton compte Outlook, une copie reste dans tes éléments envoyés.":
     "Sent from your Outlook account, a copy stays in your sent items.",
   Envoyée: "Sent",
-  "envoyée le {0}": "sent on {0}",
   Envoyées: "Sent",
   "Envoyées cette semaine": "Sent this week",
   "Envoyées il y a 10 jours ou plus, sans réponse": "Sent 10 or more days ago, no reply",
@@ -605,7 +571,6 @@ export const en: Record<string, string> = {
   "Extraction de contenu": "Content extraction",
   "Facturé à l'usage par Anthropic sur ton compte.": "Billed per use by Anthropic on your account.",
   "Facturé à l'usage par OpenAI sur ton compte.": "Billed per use by OpenAI on your account.",
-  "Fait travailler tes agents OpenClaw sur des listes entières.": "Puts your OpenClaw agents to work on whole lists.",
   Fermer: "Close",
   "Fiabilité du mail": "Email reliability",
   "Fiche entreprise": "Company page",
@@ -618,8 +583,6 @@ export const en: Record<string, string> = {
   "Format des adresses :": "Address format:",
   "Fournisseur IA alternatif, via l'API Gemini de Google.": "Alternative AI provider, through Google's Gemini API.",
   Français: "French",
-  "Gateway joignable mais l'API HTTP est désactivée. Active gateway.http.endpoints.chatCompletions.enabled (voir docs/openclaw.md).":
-    "Gateway reachable but the HTTP API is off. Enable gateway.http.endpoints.chatCompletions.enabled (see docs/openclaw.md).",
   "Générer l'email personnalisé": "Write the personalised email",
   "Glisse une carte ici": "Drag a card here",
   "Gmail : active la validation en 2 étapes, puis crée un mot de passe d'application sur myaccount.google.com/apppasswords.":
@@ -665,8 +628,6 @@ export const en: Record<string, string> = {
   Identifiants: "Credentials",
   "Identifiants refusés. Avec Gmail, il faut un mot de passe d'application, pas ton mot de passe habituel.":
     "Credentials refused. With Gmail you need an app password, not your usual password.",
-  "Identifie RH, CTO, fondateurs. Ne marque jamais un email supposé comme vérifié.":
-    "Identifies HR, CTOs, founders. Never marks a guessed email as verified.",
   "Identité et signature": "Identity and signature",
   "Il faut : {0}": "Needs: {0}",
   "Import…": "Importing…",
@@ -674,16 +635,12 @@ export const en: Record<string, string> = {
   "Importer un Excel": "Import an Excel file",
   "Impossible de lire la boîte": "Cannot read the mailbox",
   "Impossible de lire la boîte de réception": "Cannot read the inbox",
-  "Impossible de lire la liste des agents du gateway.": "Cannot read the gateway's agent list.",
   Inconnu: "Unknown",
   "Indique au moins une entreprise, une offre ou une question.": "Enter at least a company, an offer or a question.",
   "Indique l'entreprise.": "Enter the company.",
   Installé: "Installed",
   "Installe Claude Code et connecte-toi avec ton compte Claude : claude puis /login.":
     "Install Claude Code and sign in with your Claude account: claude, then /login.",
-  "Installe les agents Robin : voir openclaw/README.md dans le repo.":
-    "Install Robin's agents: see openclaw/README.md in the repo.",
-  "Installer les agents sur ton OpenClaw": "Install the agents on your OpenClaw",
   "Intégration inconnue ou indisponible.": "Unknown or unavailable integration.",
   "Intégration inconnue.": "Unknown integration.",
   "Intégration pas encore disponible.": "Integration not available yet.",
@@ -718,10 +675,6 @@ export const en: Record<string, string> = {
     "the opening line, written by the AI from their website.",
   "La recherche n'a pas abouti.": "The search did not go through.",
   "Labs IA, deeptech et bureaux français des géants tech.": "AI labs, deeptech and the French offices of tech giants.",
-  "Lance « openclaw dashboard », copie le token du gateway et colle-le dans Key & Connect > Agents.":
-    'Run "openclaw dashboard", copy the gateway token and paste it in Key & Connect > Agents.',
-  "Lance le gateway : openclaw daemon start (ou openclaw gateway).":
-    "Start the gateway: openclaw daemon start (or openclaw gateway).",
   "Lancer la recherche": "Run the search",
   "Lancer la recherche{0}": "Run the search{0}",
   Langue: "Language",
@@ -750,7 +703,6 @@ export const en: Record<string, string> = {
     "The connection test is free. A company search costs 1 credit, a verification 0.5 credit (free plan limited each month).",
   "Le test de connexion lance 1 vraie recherche (1 résultat), donc consomme un peu de crédit.":
     "The connection test runs 1 real search (1 result), so it uses a little credit.",
-  "Le token du gateway": "The gateway token",
   "Lecture du PDF…": "Reading the PDF…",
   "Lecture du site…": "Reading the website…",
   "Les 3 tours : entreprises, personnes, envoi": "The 3 rounds: companies, people, sending",
@@ -864,15 +816,9 @@ export const en: Record<string, string> = {
   "Onglets lus. Les onglets de suivi d'offres sont décochés par défaut.":
     "Tabs read. Offer tracking tabs are unticked by default.",
   "OpenAI a refusé la clé.": "OpenAI refused the key.",
-  "OpenClaw (le gateway est-il lancé ?)": "OpenClaw (is the gateway running?)",
-  "OpenClaw n'est pas encore connecté (Key & Connect, ligne Agents).":
-    "OpenClaw is not connected yet (Key & Connect, Agents row).",
-  "OpenClaw, avec": "OpenClaw, with",
   "Opportunités repérées": "Opportunities spotted",
   optionnel: "optional",
-  "Optionnel : colle le token de ton gateway OpenClaw.": "Optional: paste your OpenClaw gateway token.",
   "opus, sonnet ou haiku": "opus, sonnet or haiku",
-  "Orchestration des agents Robin : un agent par action.": "Orchestrates Robin's agents: one agent per action.",
   ou: "or",
   "Où chercher": "Where to look",
   "Où en est-on": "Where we are",
@@ -928,10 +874,6 @@ export const en: Record<string, string> = {
   "Photo enregistrée.": "Photo saved.",
   "Photo trop lourde ou dans un format inattendu.": "Photo too large or in an unexpected format.",
   "Pièces jointes": "Attachments",
-  "Pièces jointes trop lourdes pour Outlook ({0} Mo, environ 2,9 Mo maximum). Compresse le PDF ou utilise Gmail.":
-    "Attachments too large for Outlook ({0} MB, about 2.9 MB max). Compress the PDF or use Gmail.",
-  "Piste : échange pour « {0} » ({1}). À recontacter pour une prochaine offre.":
-    'Lead: talked about "{0}" ({1}). Get back in touch for a future offer.',
   Plateforme: "Platform",
   "Plateforme (LinkedIn, WTTJ…)": "Platform (LinkedIn, WTTJ…)",
   "Plein orange": "Solid orange",
@@ -951,7 +893,6 @@ export const en: Record<string, string> = {
     "For each company, Robin searches in this order, free first:",
   "Pour découvrir des entreprises et des offres.": "To discover companies and offers.",
   "Pour découvrir les bonnes entreprises.": "To discover the right companies.",
-  "Pour déléguer les actions à tes agents.": "To hand actions to your agents.",
   "Pour matcher les offres.": "To match offers.",
   "Pour personnaliser les emails : une clé API Claude ou OpenAI.": "To personalise emails: a Claude or OpenAI API key.",
   "Pour préparer les brouillons de candidature.": "To prepare application drafts.",
@@ -1035,14 +976,10 @@ export const en: Record<string, string> = {
   "Recrutement et RH": "Recruiting and HR",
   "Recruteurs et associés : LinkedIn, puis email.": "Recruiters and partners: LinkedIn, then email.",
   Reçu: "Received",
-  "Récupère le token du gateway (openclaw dashboard l'utilise) et colle-le ici.":
-    "Get the gateway token (openclaw dashboard uses it) and paste it here.",
   Rédaction: "Writing",
   "Rédaction… (jusqu'à 1 min)": "Writing… (up to 1 min)",
   "Rédigé par {0}": "Written by {0}",
   "Rédige tes CV, lettres et emails.": "Writes your CVs, letters and emails.",
-  "Rédige une candidature spontanée personnalisée et prépare un brouillon Gmail. Jamais d'envoi sans ton accord.":
-    "Writes a personalised spontaneous application and prepares a Gmail draft. Never sends without your approval.",
   Refus: "Rejections",
   "Refus après entretien": "Rejected after interview",
   "Refus ou silence": "Rejected or no reply",
@@ -1052,8 +989,6 @@ export const en: Record<string, string> = {
   "Relire un par un": "Proofread one by one",
   "Remettre dans le Suivi": "Put back in Tracking",
   "Renseigne ton adresse email.": "Enter your email address.",
-  "Repère les candidatures sans réponse et propose des relances.":
-    "Spots applications with no reply and suggests follow-ups.",
   Répondre: "Reply",
   Réponse: "Reply",
   "Réponse de {0}": "Reply from {0}",
@@ -1225,8 +1160,6 @@ export const en: Record<string, string> = {
   Titre: "Title",
   "Titre et postes visés : la base de toutes les recherches.": "Title and target roles: the base of every search.",
   "toi@gmail.com": "you@gmail.com",
-  "Token d'authentification du gateway": "Gateway authentication token",
-  "Token du gateway": "Gateway token",
   ton: "your",
   "Ton abonnement Claude": "Your Claude subscription",
   "Ton CV": "Your CV",
@@ -1271,8 +1204,6 @@ export const en: Record<string, string> = {
     "Three rounds: companies that fit your profile, then their recruiters and partners (LinkedIn and email), then a personalised email with your CV. Click a round to open it.",
   "Trop de requêtes Hunter, réessaie dans une minute.": "Too many Hunter requests, try again in a minute.",
   "Trouvé : {0}": "Found: {0}",
-  "Trouve des entreprises qui correspondent à des critères (secteur, taille, lieu).":
-    "Finds companies that match criteria (sector, size, place).",
   "Trouve des entreprises, des offres et lit leurs sites.": "Finds companies and offers, and reads their websites.",
   "Trouve et vérifie l'email des recruteurs et dirigeants.": "Finds and checks the email of recruiters and managers.",
   "Trouve la personne si besoin, écrit le mail (accroche, intérêt, ce que tu cherches, CV + recommandation), le dépose dans tes brouillons.":
@@ -1300,8 +1231,6 @@ export const en: Record<string, string> = {
   "Un message de base, le même pour tous. Robin ajoute seulement l'objet et l'accroche, écrits à partir de l'actualité de chaque entreprise. Français pour une entreprise en France, anglais sinon.":
     "One base message, the same for everyone. Robin only adds the subject and the hook, written from each company's news. French for a company in France, English otherwise.",
   "Un seul email connu suffit pour deviner les autres. Si": "One known email is enough to guess the others. If",
-  "Une action Robin = un agent OpenClaw dédié, avec ses propres permissions. Les agents tournent sur":
-    "One Robin action = one dedicated OpenClaw agent, with its own permissions. Agents run on",
   "Une app Microsoft": "A Microsoft app",
   "Une candidature envoyée depuis {0} jours est marquée": "An application sent {0} days ago is marked",
   "Une clé API": "An API key",
@@ -1321,11 +1250,9 @@ export const en: Record<string, string> = {
   "Une tâche tourne déjà. Attends qu'elle finisse ou arrête-la.":
     "A task is already running. Wait for it to finish or stop it.",
   "URI de redirection autorisée :": "Authorised redirect URI:",
-  "URL du gateway": "Gateway URL",
   "Utilisateurs test": "Test users",
   "Utilise ton abonnement Claude via Claude Code installé sur cette machine, au lieu d'une clé API facturée à l'usage.":
     "Uses your Claude subscription through Claude Code installed on this machine, instead of an API key billed per use.",
-  "Variables manquantes dans .env.local : {0}.": "Missing variables in .env.local: {0}.",
   "Vérification d'email": "Email verification",
   "Vérification Hunter : 0,5 crédit": "Hunter check: 0.5 credit",
   vérifié: "verified",
@@ -1448,8 +1375,6 @@ export const en: Record<string, string> = {
   "L'IA réécrit…": "The AI is rewriting…",
   "Améliorer avec l'IA": "Improve with AI",
   "Aucun fichier choisi": "No file chosen",
-  "· utilisée à partir de la Phase {0}": "· used from Phase {0}",
-  "approbation requise": "approval required",
   "La langue de l'interface, enregistrée dans ce navigateur. Tes emails gardent la langue de chaque entreprise.":
     "The language of the interface, saved in this browser. Your emails keep each company's language.",
   "{0} connecté via ton abonnement, sans clé API.": "{0} connected through your subscription, no API key.",
@@ -1535,4 +1460,6 @@ export const en: Record<string, string> = {
   "1 an": "1 year",
   "Connecte {0}": "Connect {0}",
   "Nouveau mail de l'entreprise": "New mail from the company",
+  "Pas de Gmail ? Outlook ou une autre boîte": "No Gmail? Outlook or another mailbox",
+  "{0} expéditeurs suivis": "{0} senders tracked",
 };

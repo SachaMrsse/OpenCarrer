@@ -315,7 +315,7 @@ export function FlowDiagram({
             {listed.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-4 py-2 text-sm">
                 <span className="min-w-0 truncate">
-                  <JobTitle title={t(a.title)} />
+                  <JobTitle title={a.title} />
                   {a.company && <span className="text-muted-foreground"> · {a.company}</span>}
                 </span>
                 <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">

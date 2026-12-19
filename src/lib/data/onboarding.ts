@@ -36,7 +36,6 @@ export async function getOnboarding(userId: string): Promise<OnboardingStep[]> {
           "email",
           "exa",
           "hunter",
-          "openclaw",
         ]),
       ),
     );
@@ -98,14 +97,6 @@ export async function getOnboarding(userId: string): Promise<OnboardingStep[]> {
       hint: t("Pour trouver les emails des recruteurs."),
       href: "/settings",
       done: has("hunter"),
-      optional: true,
-    },
-    {
-      id: "openclaw",
-      label: t("Connecte {0}", ["OpenClaw"]),
-      hint: t("Pour déléguer les actions à tes agents."),
-      href: "/settings/agents",
-      done: has("openclaw"),
       optional: true,
     },
   ];

@@ -35,9 +35,8 @@ export async function saveIntegrationAction(_prev: ActionResult | null, form: Fo
   const user = await requireUser();
   const def = getIntegration(String(form.get("provider")));
   if (!def?.available) return { ok: false, message: t("Intégration inconnue ou indisponible.") };
-  // On a shared instance, only the owner may point the server at a network address of their choice
-  // (the OpenClaw gateway lives on the server's own network): no one else can reach internal services.
-  if ((def.ownerOnly || def.id === "openclaw") && user.id !== (await getOwnerId())) {
+  // On a shared instance, only the owner may configure what points the server at a host of their choice.
+  if (def.ownerOnly && user.id !== (await getOwnerId())) {
     return { ok: false, message: t("Réservé au propriétaire de ce Robin.") };
   }
 

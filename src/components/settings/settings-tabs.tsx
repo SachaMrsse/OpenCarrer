@@ -9,7 +9,6 @@ const TABS = [
   { href: "/settings", label: "Key & Connect" },
   { href: "/settings/prospecting", label: "Prospection" },
   { href: "/settings/message", label: "Message" },
-  { href: "/settings/agents", label: "Agents" },
   { href: "/settings/appearance", label: "Apparence" },
 ];
 

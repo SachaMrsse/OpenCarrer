@@ -95,7 +95,7 @@ export function ApplicationSheet({ item, trigger }: { item: SheetItem; trigger: 
                 {item.company ?? t("Sans entreprise")}
               </h2>
               <p className="truncate text-sm text-muted-foreground">
-                <JobTitle title={t(item.title)} />
+                <JobTitle title={item.title} />
               </p>
             </div>
             <button

@@ -30,7 +30,6 @@ const GROUPS: { title: string; need: string; ids: IntegrationId[] }[] = [
     need: "Reçoit les brouillons prêts à envoyer, avec ton CV.",
     ids: ["gmail", "outlook", "email"],
   },
-  { title: "Agents", need: "Fait travailler tes agents OpenClaw sur des listes entières.", ids: ["openclaw"] },
 ];
 
 // What each option asks for, in plain words, shown on its tile.
@@ -44,7 +43,6 @@ const NEEDS: Record<string, string> = {
   gmail: "ID client + secret Google",
   outlook: "Une app Microsoft",
   email: "Mot de passe d'application",
-  openclaw: "Le token du gateway",
 };
 
 // What the person should do next, in plain words, for a need.
@@ -78,7 +76,6 @@ function nextStep(
     "Boîte mail": items.some((x) => x.def.oauth && OAUTH_READY[x.def.id])
       ? "Connecte Gmail ou Outlook en un clic."
       : "Gmail en un clic demande une app Google (étapes ci-dessous), sinon un mot de passe d'application.",
-    Agents: "Optionnel : colle le token de ton gateway OpenClaw.",
   };
   return { done: false, text: t(hints[title] ?? "À connecter.") };
 }
@@ -178,6 +175,11 @@ export default async function ConnectionsPage({
           (picked ? undefined : items.find((x) => x.def.id === "gmail")) ??
           (picked ? undefined : items.length === 1 ? items[0] : undefined);
         const isAI = g.ids.includes("anthropic");
+        // Mailbox: Gmail first. Outlook and IMAP are there for people without Gmail, one click away.
+        const isMail = g.ids.includes("gmail");
+        const altOpen =
+          isMail && items.some((x) => x.def.id !== "gmail" && (x.def.id === picked || x.view.status === "connected"));
+        const tiles = isMail && !altOpen ? items.filter((x) => x.def.id === "gmail") : items;
         return (
           <Card key={g.title} className="p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -185,7 +187,7 @@ export default async function ConnectionsPage({
               <p className="text-xs text-muted-foreground">{t(g.need)}</p>
             </div>
             <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              {items.map(({ def, view }) => {
+              {tiles.map(({ def, view }) => {
                 const active = selected?.def.id === def.id;
                 const inUse = isAI && ai?.provider.id === def.id;
                 return (
@@ -228,6 +230,15 @@ export default async function ConnectionsPage({
                 );
               })}
             </div>
+            {isMail && !altOpen && (
+              <Link
+                href="/settings?p=outlook"
+                scroll={false}
+                className="mt-3 inline-block text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+              >
+                {t("Pas de Gmail ? Outlook ou une autre boîte")}
+              </Link>
+            )}
             {isAI && (
               <form
                 action={setAIPreferenceAction}

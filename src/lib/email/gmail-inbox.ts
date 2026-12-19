@@ -52,7 +52,13 @@ interface TrackedMail {
 export async function gmailInboxState(userId: string): Promise<"ready" | "missing" | "needs_read"> {
   const c = await resolveCredential(userId, getIntegration("gmail")!);
   if (!c.secret || c.source !== "user") return "missing";
-  return (c.config.scopes ?? "").includes(GMAIL_READ_SCOPE) ? "ready" : "needs_read";
+  // The granted scopes are stored next to the token, outside the integration's form fields.
+  const [row] = await db
+    .select({ config: schema.integrationCredentials.config })
+    .from(schema.integrationCredentials)
+    .where(and(eq(schema.integrationCredentials.userId, userId), eq(schema.integrationCredentials.provider, "gmail")));
+  const scopes = (row?.config as { scopes?: string } | undefined)?.scopes ?? "";
+  return scopes.includes(GMAIL_READ_SCOPE) ? "ready" : "needs_read";
 }
 
 async function withGmail<T>(userId: string, fn: (token: string) => Promise<T>): Promise<T> {
@@ -174,6 +180,14 @@ export async function listTrackedMail(userId: string, opts: { pageToken?: string
   });
 }
 
+/** Newsletters and notifications are not answers. */
+const AUTOMATED = /no-?reply|newsletter|notification|news|marketing|mailer|bounce|digest|updates?$|alerts?$/i;
+/** Tracking is opened often: Gmail is asked at most every 5 minutes per user. */
+const replyCache = new Map<
+  string,
+  { replies: Map<string, { mailId: string; at: Date }>; since: number; until: number }
+>();
+
 /**
  * The newest mail each tracked company sent after `since`, so Tracking can flag a sent application
  * that got an answer. Metadata only (sender and date), at most 50 messages, and never an error:
@@ -183,6 +197,8 @@ export async function repliesByCompany(
   userId: string,
   since: Date,
 ): Promise<Map<string, { mailId: string; at: Date }>> {
+  const hit = replyCache.get(userId);
+  if (hit && hit.until > Date.now() && hit.since <= since.getTime()) return hit.replies;
   const replies = new Map<string, { mailId: string; at: Date }>();
   try {
     if ((await gmailInboxState(userId)) !== "ready") return replies;
@@ -210,12 +226,14 @@ export async function repliesByCompany(
       }
       for (const m of metas) {
         const address = parseFrom(header(m.payload.headers, "From")).address;
+        if (AUTOMATED.test(address.split("@")[0] ?? "")) continue;
         const companyId = byEmail.get(address)?.companyId ?? byDomain.get(address.split("@")[1] ?? "")?.id;
         const at = new Date(Number(m.internalDate));
         const seen = companyId ? replies.get(companyId) : undefined;
         if (companyId && (!seen || seen.at < at)) replies.set(companyId, { mailId: m.id, at });
       }
     });
+    replyCache.set(userId, { replies, since: since.getTime(), until: Date.now() + 5 * 60_000 });
   } catch {
     // Tracking must load even when Gmail does not answer.
   }

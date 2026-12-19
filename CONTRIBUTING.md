@@ -21,8 +21,6 @@ Thanks for helping! Start with the [local setup](docs/getting-started.md).
 | `src/lib/ai`           | AI provider abstraction                                  |
 | `src/lib/search`       | Search provider abstraction                              |
 | `src/lib/integrations` | Integration registry, encrypted credentials              |
-| `src/lib/openclaw`     | OpenClaw gateway client and action-to-agent map          |
-| `openclaw/`            | Agent definitions (SOUL.md) and skills                   |
 
 ## Good first contributions
 

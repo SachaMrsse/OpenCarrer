@@ -74,7 +74,10 @@ export async function GmailInbox({
         </div>
         <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
           <span className="size-1.5 rounded-full bg-success" />
-          {t("{0} · seulement tes contacts{1}", [address, data ? ` (${data.tracked} expéditeurs suivis)` : ""])}
+          {t("{0} · seulement tes contacts{1}", [
+            address,
+            data ? ` (${t("{0} expéditeurs suivis", [data.tracked])})` : "",
+          ])}
         </span>
       </div>
 

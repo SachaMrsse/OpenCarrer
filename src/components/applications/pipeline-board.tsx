@@ -299,7 +299,7 @@ export function PipelineBoard({ apps, now }: { apps: BoardItem[]; now: Date }) {
                                   </span>
                                   {a.company && hasTitle(a.title) && (
                                     <span className="block truncate text-xs text-muted-foreground">
-                                      <JobTitle title={t(a.title)} />
+                                      <JobTitle title={a.title} />
                                     </span>
                                   )}
                                 </span>

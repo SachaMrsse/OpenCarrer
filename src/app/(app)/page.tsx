@@ -80,6 +80,37 @@ export default async function DashboardPage({
         <div className="space-y-12">
           {show("stats") && <StatRow stats={stats} />}
 
+          <div className="grid gap-12 lg:grid-cols-2">
+            {show("todo") && (
+              <section>
+                <h2 className="mb-3 text-sm font-medium">{t("Candidatures à finaliser")}</h2>
+                <List
+                  rows={toFinish.map((a) => ({
+                    id: a.id,
+                    main: <JobTitle title={a.title} />,
+                    sub: a.company,
+                    meta: t(STATUS_LABELS[a.status]),
+                  }))}
+                  empty={t("Rien à finaliser.")}
+                />
+              </section>
+            )}
+            {show("recent") && (
+              <section>
+                <h2 className="mb-3 text-sm font-medium">{t("Activité récente")}</h2>
+                <List
+                  rows={apps.slice(0, 6).map((a) => ({
+                    id: a.id,
+                    main: <JobTitle title={a.title} />,
+                    sub: a.company,
+                    meta: `${t(STATUS_LABELS[a.status])} · ${formatDate(a.date, dl)}`,
+                  }))}
+                  empty={t("Aucune activité.")}
+                />
+              </section>
+            )}
+          </div>
+
           {show("flow") && (
             <section>
               <div className="mb-4 flex items-baseline justify-between">
@@ -107,37 +138,6 @@ export default async function DashboardPage({
               )}
             </section>
           )}
-
-          <div className="grid gap-12 lg:grid-cols-2">
-            {show("todo") && (
-              <section>
-                <h2 className="mb-3 text-sm font-medium">{t("Candidatures à finaliser")}</h2>
-                <List
-                  rows={toFinish.map((a) => ({
-                    id: a.id,
-                    main: <JobTitle title={t(a.title)} />,
-                    sub: a.company,
-                    meta: t(STATUS_LABELS[a.status]),
-                  }))}
-                  empty={t("Rien à finaliser.")}
-                />
-              </section>
-            )}
-            {show("recent") && (
-              <section>
-                <h2 className="mb-3 text-sm font-medium">{t("Activité récente")}</h2>
-                <List
-                  rows={apps.slice(0, 6).map((a) => ({
-                    id: a.id,
-                    main: <JobTitle title={t(a.title)} />,
-                    sub: a.company,
-                    meta: `${t(STATUS_LABELS[a.status])} · ${formatDate(a.date, dl)}`,
-                  }))}
-                  empty={t("Aucune activité.")}
-                />
-              </section>
-            )}
-          </div>
         </div>
       )}
     </>
