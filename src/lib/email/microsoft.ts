@@ -1,3 +1,4 @@
+import { getT } from "@/lib/i18n/server";
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import type { VerifyResult } from "@/lib/integrations/types";
@@ -19,8 +20,8 @@ const MICROSOFT_SCOPES = "offline_access User.Read Mail.ReadWrite Mail.Send";
 
 /** Work or school accounts only by default; "common" also accepts personal Outlook accounts. */
 function tenant() {
-  const t = process.env.MICROSOFT_TENANT_ID?.trim();
-  return t && /^[\w.-]+$/.test(t) ? t : "organizations";
+  const item = process.env.MICROSOFT_TENANT_ID?.trim();
+  return item && /^[\w.-]+$/.test(item) ? item : "organizations";
 }
 const authority = () => `https://login.microsoftonline.com/${tenant()}/oauth2/v2.0`;
 
@@ -105,8 +106,8 @@ export function exchangeCode(code: string, codeVerifier: string) {
 
 /** Returns a fresh access token and the (possibly rotated) refresh token. */
 export async function refreshAccess(refreshToken: string) {
-  const t = await tokenRequest({ grant_type: "refresh_token", refresh_token: refreshToken });
-  return { accessToken: t.access_token, refreshToken: t.refresh_token ?? refreshToken };
+  const tokens2 = await tokenRequest({ grant_type: "refresh_token", refresh_token: refreshToken });
+  return { accessToken: tokens2.access_token, refreshToken: tokens2.refresh_token ?? refreshToken };
 }
 
 /** A Graph error with its HTTP status and Graph code, e.g. 401 InvalidAuthenticationToken. */
@@ -129,6 +130,7 @@ const GRAPH_MESSAGES: Record<number, string> = {
 
 /** Calls Graph with the user's token. Waits and retries on 429/503 as Microsoft asks (Retry-After). */
 async function graph<T>(accessToken: string, path: string, init?: RequestInit, attempt = 0): Promise<T> {
+  const t = await getT();
   const res = await fetch(`${GRAPH}${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", ...init?.headers },
@@ -144,7 +146,7 @@ async function graph<T>(accessToken: string, path: string, init?: RequestInit, a
     const body = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
     const message =
       res.status === 429 || res.status === 503
-        ? "Microsoft limite les requêtes pour l'instant. Réessaie dans une minute."
+        ? t("Microsoft limite les requêtes pour l'instant. Réessaie dans une minute.")
         : (GRAPH_MESSAGES[res.status] ?? `Microsoft Graph : ${body?.error?.message ?? `HTTP ${res.status}`}`);
     throw new GraphError(message, res.status, body?.error?.code);
   }
@@ -161,18 +163,19 @@ export async function microsoftMe(accessToken: string) {
 }
 
 export async function verifyMicrosoft(refreshToken: string): Promise<VerifyResult & { refreshToken?: string }> {
+  const t = await getT();
   try {
-    const t = await refreshAccess(refreshToken);
-    const me = await microsoftMe(t.accessToken);
+    const tokens2 = await refreshAccess(refreshToken);
+    const me = await microsoftMe(tokens2.accessToken);
     return {
       status: "connected",
-      message: `Connecté à ${me.mail ?? me.userPrincipalName}.`,
-      refreshToken: t.refreshToken,
+      message: t("Connecté à {0}.", [me.mail ?? me.userPrincipalName]),
+      refreshToken: tokens2.refreshToken,
     };
   } catch (err) {
     const code = (err as { code?: string }).code;
     if (code === "invalid_grant" || (err instanceof GraphError && err.status === 401)) {
-      return { status: "requires_authorization", message: "Autorisation expirée : reconnecte-toi avec Microsoft." };
+      return { status: "requires_authorization", message: t("Autorisation expirée : reconnecte-toi avec Microsoft.") };
     }
     return { status: "connection_error", message: err instanceof Error ? err.message : String(err) };
   }
@@ -213,9 +216,10 @@ function graphMessage(d: DraftInput & { html?: string }) {
 
 /** Creates a draft in the Outlook Drafts folder (attachments of about 2.9 MB at most in total). */
 export async function createOutlookDraft(accessToken: string, d: DraftInput) {
+  const t = await getT();
   checkSize(d);
   await graph(accessToken, "/me/messages", { method: "POST", body: JSON.stringify(graphMessage(d)) });
-  return "Brouillons (Outlook)";
+  return t("Brouillons (Outlook)");
 }
 
 /** Sends from the connected account (POST /me/sendMail) and keeps a copy in Sent Items. */

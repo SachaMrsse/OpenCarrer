@@ -1,7 +1,7 @@
 # Integrations
 
 All integrations are optional and independent. Configure them in **Paramètres > Key & Connect**: one row per need
-(AI, web search, professional emails, mailbox, agents), and you pick a provider in each row.
+(AI, web search, professional emails, mailbox), and you pick a provider in each row.
 Statuses: Connecté, Non configuré, Non testé, Erreur de connexion, Identifiants invalides.
 
 ## AI: which one is used?
@@ -246,7 +246,3 @@ application in "En préparation". You send from your mail app, then set the stat
 
 CVs are stored on the server disk (`./storage`, git-ignored, or the `uploads` Docker volume). Back it up with the
 database.
-
-## OpenClaw
-
-See [openclaw/README.md](../openclaw/README.md).

@@ -1,6 +1,15 @@
 {
   "name": "robin",
   "version": "0.1.0",
+  "description": "Self-hosted assistant for spontaneous job applications",
+  "author": "Sacha Mairesse (https://www.linkedin.com/in/sachamrsse)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SachaMrsse/Robin.git"
+  },
+  "homepage": "https://github.com/SachaMrsse/Robin#readme",
+  "bugs": "https://github.com/SachaMrsse/Robin/issues",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -56,6 +65,5 @@
     "typescript": "^5",
     "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@10.28.0",
-  "license": "MIT"
+  "packageManager": "pnpm@10.28.0"
 }

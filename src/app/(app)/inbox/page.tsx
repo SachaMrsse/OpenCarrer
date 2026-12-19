@@ -1,3 +1,5 @@
+import { intlLocale } from "@/lib/i18n/core";
+import { getLocale, getT } from "@/lib/i18n/server";
 import { ChevronLeft, ChevronRight, Paperclip, PenLine } from "lucide-react";
 import Link from "next/link";
 import { ComposeForm } from "@/components/inbox/compose-form";
@@ -15,12 +17,12 @@ import { listOutlookInbox, microsoftConfigError } from "@/lib/email/microsoft";
 import { MissingIntegrationError } from "@/lib/integrations/credentials";
 import { cn } from "@/lib/utils";
 
-const when = (iso: string) => {
+const when = (iso: string, dl: string) => {
   const d = new Date(iso);
   const today = new Date().toDateString() === d.toDateString();
   return today
-    ? d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+    ? d.toLocaleTimeString(dl, { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString(dl, { day: "numeric", month: "short" });
 };
 
 export default async function InboxPage({
@@ -28,6 +30,8 @@ export default async function InboxPage({
 }: {
   searchParams: Promise<{ page?: string; compose?: string; to?: string; subject?: string; p?: string; f?: string }>;
 }) {
+  const t = await getT();
+  const dl = intlLocale(await getLocale());
   const user = await requireUser();
   const sp = await searchParams;
   // Gmail first: only the mails of your contacts and companies, linked to them.
@@ -36,9 +40,11 @@ export default async function InboxPage({
     return (
       <>
         <PageHeader
-          eyebrow="Boîte mail · Gmail"
-          title="Les réponses de tes contacts"
-          description="Seulement les mails de tes contacts et des entreprises de ta liste, chacun relié à son entreprise. Le reste de ta boîte n'apparaît jamais ici."
+          eyebrow={t("Boîte mail · Gmail")}
+          title={t("Les réponses de tes contacts")}
+          description={t(
+            "Seulement les mails de tes contacts et des entreprises de ta liste, chacun relié à son entreprise. Le reste de ta boîte n'apparaît jamais ici.",
+          )}
         />
         <GmailInbox
           userId={user.id}
@@ -53,9 +59,11 @@ export default async function InboxPage({
   const page = Math.min(Math.max(Number.parseInt(sp.page ?? "0", 10) || 0, 0), 500);
   const header = (
     <PageHeader
-      eyebrow="Boîte mail · Outlook"
-      title="Tes réponses, au même endroit"
-      description="Ta boîte de réception Microsoft 365. Robin lit tes mails pour que tu suives les réponses, et n'envoie rien sans ton clic."
+      eyebrow={t("Boîte mail · Outlook")}
+      title={t("Tes réponses, au même endroit")}
+      description={t(
+        "Ta boîte de réception Microsoft 365. Robin lit tes mails pour que tu suives les réponses, et n'envoie rien sans ton clic.",
+      )}
     />
   );
 
@@ -83,7 +91,7 @@ export default async function InboxPage({
     inbox = await withOutlook(user.id, (token) => listOutlookInbox(token, page));
   } catch (err) {
     expired = err instanceof MissingIntegrationError;
-    error = err instanceof Error ? err.message : "Boîte de réception illisible.";
+    error = err instanceof Error ? err.message : t("Boîte de réception illisible.");
   }
   if (expired)
     return (
@@ -112,17 +120,17 @@ export default async function InboxPage({
             label: "Nouveau message",
             icon: <PenLine className="size-4" />,
             primary: true,
-            hint: "Envoyé depuis ton compte Outlook, une copie reste dans tes éléments envoyés.",
+            hint: t("Envoyé depuis ton compte Outlook, une copie reste dans tes éléments envoyés."),
             content: <ComposeForm from={address} to={sp.to?.slice(0, 300)} subject={sp.subject?.slice(0, 250)} />,
           },
         ]}
       />
 
       {error ? (
-        <EmptyState title="Impossible de lire la boîte de réception">{error}</EmptyState>
+        <EmptyState title={t("Impossible de lire la boîte de réception")}>{error}</EmptyState>
       ) : inbox && inbox.items.length === 0 ? (
-        <EmptyState title={page > 0 ? "Plus aucun message" : "Boîte de réception vide"}>
-          {page > 0 ? "Tu es arrivé au bout de ta boîte de réception." : "Aucun mail reçu pour l'instant."}
+        <EmptyState title={page > 0 ? t("Plus aucun message") : t("Boîte de réception vide")}>
+          {page > 0 ? t("Tu es arrivé au bout de ta boîte de réception.") : t("Aucun mail reçu pour l'instant.")}
         </EmptyState>
       ) : (
         inbox && (
@@ -131,9 +139,9 @@ export default async function InboxPage({
               <table className={TABLE}>
                 <thead className={THEAD}>
                   <tr>
-                    <th className={TH}>De</th>
-                    <th className={TH}>Objet</th>
-                    <th className={cn(TH, "text-right")}>Reçu</th>
+                    <th className={TH}>{t("De")}</th>
+                    <th className={TH}>{t("Objet")}</th>
+                    <th className={cn(TH, "text-right")}>{t("Reçu")}</th>
                   </tr>
                 </thead>
                 <tbody className={TBODY}>
@@ -143,7 +151,7 @@ export default async function InboxPage({
                         <span className="flex items-center gap-2">
                           <span
                             className={cn("size-1.5 shrink-0 rounded-full", m.isRead ? "bg-transparent" : "bg-primary")}
-                            aria-label={m.isRead ? undefined : "Non lu"}
+                            aria-label={m.isRead ? undefined : t("Non lu")}
                           />
                           <span className={cn("truncate", !m.isRead && "font-semibold")} title={m.fromAddress}>
                             {m.fromName}
@@ -161,24 +169,24 @@ export default async function InboxPage({
                       </td>
                       <td className={cn(TD, "w-28 text-right text-xs whitespace-nowrap text-muted-foreground")}>
                         {m.hasAttachments && <Paperclip className="mr-1.5 inline size-3" />}
-                        {when(m.receivedAt)}
+                        {when(m.receivedAt, dl)}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <nav className="mt-4 flex items-center justify-between" aria-label="Pages">
-              <span className="text-xs text-muted-foreground">Page {page + 1}</span>
+            <nav className="mt-4 flex items-center justify-between" aria-label={t("Pages")}>
+              <span className="text-xs text-muted-foreground">{t("Page {0}", [page + 1])}</span>
               <div className="flex gap-2">
                 {page > 0 && (
                   <Link href={pageHref(page - 1)} className={buttonVariants({ variant: "ghost", size: "sm" })}>
-                    <ChevronLeft className="size-4" /> Plus récents
+                    <ChevronLeft className="size-4" /> {t("Plus récents")}
                   </Link>
                 )}
                 {inbox.hasMore && (
                   <Link href={pageHref(page + 1)} className={buttonVariants({ variant: "ghost", size: "sm" })}>
-                    Plus anciens <ChevronRight className="size-4" />
+                    {t("Plus anciens")} <ChevronRight className="size-4" />
                   </Link>
                 )}
               </div>

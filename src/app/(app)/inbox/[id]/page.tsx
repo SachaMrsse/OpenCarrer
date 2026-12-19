@@ -1,3 +1,5 @@
+import { intlLocale } from "@/lib/i18n/core";
+import { getLocale, getT } from "@/lib/i18n/server";
 import { ArrowLeft, ExternalLink, ImageOff, Reply } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -28,6 +30,8 @@ export default async function MessagePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ images?: string }>;
 }) {
+  const t = await getT();
+  const dl = intlLocale(await getLocale());
   const user = await requireUser();
   const raw = decodeURIComponent((await params).id);
   // "g_<id>": a Gmail message (only from a tracked sender). Otherwise an Outlook (Graph) id.
@@ -55,14 +59,14 @@ export default async function MessagePage({
     if (err instanceof MissingIntegrationError) return <ConnectOutlook reason="expired" />;
     return (
       <EmptyState
-        title="Message illisible"
+        title={t("Message illisible")}
         action={
           <Link href="/inbox" className={buttonVariants({ variant: "ghost", size: "md" })}>
-            Retour à la boîte
+            {t("Retour à la boîte")}
           </Link>
         }
       >
-        {err instanceof Error ? err.message : "Erreur."}
+        {err instanceof Error ? err.message : t("Erreur.")}
       </EmptyState>
     );
   }
@@ -81,7 +85,7 @@ export default async function MessagePage({
         href="/inbox"
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Boîte de réception
+        <ArrowLeft className="size-4" /> {t("Boîte de réception")}
       </Link>
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 max-w-3xl">
@@ -100,13 +104,13 @@ export default async function MessagePage({
           )}
           <p className="mt-0.5 text-xs text-muted-foreground">
             À {m.to.join(", ") || "toi"} ·{" "}
-            {new Date(m.receivedAt).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}
+            {new Date(m.receivedAt).toLocaleString(dl, { dateStyle: "long", timeStyle: "short" })}
           </p>
         </div>
         <div className="flex gap-2">
           {m.fromAddress && !gmailId && (
             <Link href={replyHref} className={buttonVariants({ variant: "ink", size: "md" })}>
-              <Reply className="size-4" /> Répondre
+              <Reply className="size-4" /> {t("Répondre")}
             </Link>
           )}
           {m.webLink && (
@@ -116,7 +120,7 @@ export default async function MessagePage({
               rel="noopener noreferrer"
               className={buttonVariants({ variant: gmailId ? "ink" : "ghost", size: "md" })}
             >
-              {gmailId ? "Répondre dans Gmail" : "Ouvrir dans Outlook"} <ExternalLink className="size-3.5" />
+              {gmailId ? t("Répondre dans Gmail") : t("Ouvrir dans Outlook")} <ExternalLink className="size-3.5" />
             </a>
           )}
         </div>
@@ -124,15 +128,18 @@ export default async function MessagePage({
       {clean.blockedImages > 0 && !images && (
         <p className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
           <ImageOff className="size-3.5" />
-          {clean.blockedImages} image{clean.blockedImages > 1 ? "s" : ""} masquée{clean.blockedImages > 1 ? "s" : ""} :
-          elles peuvent prévenir l&apos;expéditeur que tu as ouvert le mail.
+          {t("{0} image{1} masquée{2} : elles peuvent prévenir l'expéditeur que tu as ouvert le mail.", [
+            clean.blockedImages,
+            clean.blockedImages > 1 ? "s" : "",
+            clean.blockedImages > 1 ? "s" : "",
+          ])}
           <Link href={`?images=1`} className="underline hover:text-foreground">
-            Afficher les images
+            {t("Afficher les images")}
           </Link>
         </p>
       )}
       <iframe
-        title={`Contenu du message : ${m.subject}`}
+        title={t("Contenu du message : {0}", [m.subject])}
         sandbox="allow-popups allow-popups-to-escape-sandbox"
         referrerPolicy="no-referrer"
         srcDoc={frameDoc(clean.html, images)}

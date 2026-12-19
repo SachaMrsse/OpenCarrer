@@ -1,3 +1,4 @@
+import { getT } from "@/lib/i18n/server";
 import "server-only";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
@@ -51,7 +52,13 @@ interface TrackedMail {
 export async function gmailInboxState(userId: string): Promise<"ready" | "missing" | "needs_read"> {
   const c = await resolveCredential(userId, getIntegration("gmail")!);
   if (!c.secret || c.source !== "user") return "missing";
-  return (c.config.scopes ?? "").includes(GMAIL_READ_SCOPE) ? "ready" : "needs_read";
+  // The granted scopes are stored next to the token, outside the integration's form fields.
+  const [row] = await db
+    .select({ config: schema.integrationCredentials.config })
+    .from(schema.integrationCredentials)
+    .where(and(eq(schema.integrationCredentials.userId, userId), eq(schema.integrationCredentials.provider, "gmail")));
+  const scopes = (row?.config as { scopes?: string } | undefined)?.scopes ?? "";
+  return scopes.includes(GMAIL_READ_SCOPE) ? "ready" : "needs_read";
 }
 
 async function withGmail<T>(userId: string, fn: (token: string) => Promise<T>): Promise<T> {
@@ -131,6 +138,7 @@ function parseFrom(raw: string) {
 
 /** One page of tracked mail, newest first. `pageToken` comes from the previous page. */
 export async function listTrackedMail(userId: string, opts: { pageToken?: string; unread?: boolean } = {}) {
+  const t = await getT();
   const { byEmail, byDomain, terms } = await trackedSenders(userId);
   if (terms.length === 0) return { items: [] as TrackedMail[], next: null as string | null, tracked: 0 };
   const q = `from:(${terms.join(" OR ")}) -in:sent -in:drafts -in:spam -in:trash${opts.unread ? " is:unread" : ""}`;
@@ -157,7 +165,7 @@ export async function listTrackedMail(userId: string, opts: { pageToken?: string
         return {
           id: m.id,
           threadId: m.threadId,
-          subject: header(m.payload.headers, "Subject").trim() || "(sans objet)",
+          subject: header(m.payload.headers, "Subject").trim() || t("(sans objet)"),
           snippet: decodeEntities(m.snippet ?? ""),
           fromName: contact?.contactName ?? from.name,
           fromAddress: from.address,
@@ -170,6 +178,95 @@ export async function listTrackedMail(userId: string, opts: { pageToken?: string
     );
     return { items, next: list.nextPageToken ?? null, tracked: terms.length };
   });
+}
+
+/** Newsletters and notifications are not answers. */
+const AUTOMATED = /no-?reply|newsletter|notification|news|marketing|mailer|bounce|digest|updates?$|alerts?$/i;
+/** Tracking is opened often: Gmail is asked at most every 5 minutes per user. */
+const replyCache = new Map<
+  string,
+  { replies: Map<string, { mailId: string; at: Date }>; since: number; until: number }
+>();
+
+/**
+ * The newest mail each tracked company sent after `since`, so Tracking can flag a sent application
+ * that got an answer. Metadata only (sender and date), at most 50 messages, and never an error:
+ * without Gmail read access, or if Gmail is slow, Tracking simply shows no flags.
+ */
+export async function repliesByCompany(
+  userId: string,
+  since: Date,
+): Promise<Map<string, { mailId: string; at: Date }>> {
+  const hit = replyCache.get(userId);
+  if (hit && hit.until > Date.now() && hit.since <= since.getTime()) return hit.replies;
+  const replies = new Map<string, { mailId: string; at: Date }>();
+  try {
+    if ((await gmailInboxState(userId)) !== "ready") return replies;
+    const { byEmail, byDomain, terms } = await trackedSenders(userId);
+    if (terms.length === 0) return replies;
+    const after = Math.floor(since.getTime() / 1000);
+    const q = `from:(${terms.join(" OR ")}) after:${after} -in:sent -in:drafts -in:spam -in:trash`;
+    await withGmail(userId, async (token) => {
+      const list = await gmailGet<{ messages?: { id: string }[] }>(
+        token,
+        `/messages?${new URLSearchParams({ q, maxResults: "100" })}`,
+      );
+      // Ten at a time keeps under Gmail's per-user rate limit; one failed message does not hide the rest.
+      const ids = (list.messages ?? []).map((m) => m.id);
+      const metas: { id: string; internalDate: string; payload: { headers: { name: string; value: string }[] } }[] = [];
+      for (let i = 0; i < ids.length; i += 10) {
+        const settled = await Promise.allSettled(
+          ids
+            .slice(i, i + 10)
+            .map((id) =>
+              gmailGet<(typeof metas)[number]>(token, `/messages/${id}?format=metadata&metadataHeaders=From`),
+            ),
+        );
+        for (const r of settled) if (r.status === "fulfilled") metas.push(r.value);
+      }
+      for (const m of metas) {
+        const address = parseFrom(header(m.payload.headers, "From")).address;
+        if (AUTOMATED.test(address.split("@")[0] ?? "")) continue;
+        const companyId = byEmail.get(address)?.companyId ?? byDomain.get(address.split("@")[1] ?? "")?.id;
+        const at = new Date(Number(m.internalDate));
+        const seen = companyId ? replies.get(companyId) : undefined;
+        if (companyId && (!seen || seen.at < at)) replies.set(companyId, { mailId: m.id, at });
+      }
+    });
+    replyCache.set(userId, { replies, since: since.getTime(), until: Date.now() + 5 * 60_000 });
+  } catch {
+    // Tracking must load even when Gmail does not answer.
+  }
+  return replies;
+}
+
+/**
+ * The last email sent to this address, to answer in the same conversation: Gmail's thread id and
+ * the Message-ID header. Null when Gmail cannot read the Sent folder or nothing was sent.
+ */
+export async function findSentThread(userId: string, to: string) {
+  try {
+    if ((await gmailInboxState(userId)) !== "ready") return null;
+    return await withGmail(userId, async (token) => {
+      const list = await gmailGet<{ messages?: { id: string; threadId: string }[] }>(
+        token,
+        `/messages?${new URLSearchParams({ q: `in:sent to:${to}`, maxResults: "1" })}`,
+      );
+      const hit = list.messages?.[0];
+      if (!hit) return null;
+      const m = await gmailGet<{ payload: { headers: { name: string; value: string }[] } }>(
+        token,
+        `/messages/${hit.id}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=Subject`,
+      );
+      return {
+        threadId: hit.threadId,
+        messageId: header(m.payload.headers, "Message-ID") || undefined,
+        subject: header(m.payload.headers, "Subject"),
+      };
+    });
+  } catch {
+    return null;
+  }
 }
 
 const decodeEntities = (s: string) =>
@@ -200,6 +297,7 @@ export const isGmailId = (id: string) => /^[a-f0-9]{10,32}$/i.test(id);
 
 /** One message, only if it comes from a tracked sender (no reading arbitrary mail by id). */
 export async function getTrackedMail(userId: string, id: string) {
+  const t = await getT();
   const { byEmail, byDomain } = await trackedSenders(userId);
   return withGmail(userId, async (token) => {
     const m = await gmailGet<{ id: string; threadId: string; internalDate: string; payload: Part }>(
@@ -216,7 +314,7 @@ export async function getTrackedMail(userId: string, id: string) {
     if (!contact && !company) return null;
     const html = findBody(m.payload, "text/html");
     return {
-      subject: header(headers, "Subject").trim() || "(sans objet)",
+      subject: header(headers, "Subject").trim() || t("(sans objet)"),
       fromName: contact?.contactName ?? from.name,
       fromAddress: from.address,
       to: header(headers, "To"),
